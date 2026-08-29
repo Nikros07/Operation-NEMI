@@ -1,0 +1,17 @@
+# ACHTUNG beim Anpassen: Muster mit fuehrendem Slash sind am Build-Kontext
+# verankert. "/data" trifft NUR das lokale Archivverzeichnis im Projektwurzel.
+# Ein unverankertes "data/" wuerde zusaetzlich das Python-Paket nemi/data/
+# ausschliessen, und der Build wuerde erst zur Laufzeit mit ImportError
+# scheitern. Genau dieser Fehler ist Apex Capital passiert (Commit 15a244c).
+/data
+/.venv
+/docs
+
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.git/
+.gitignore
+.env
+tests/

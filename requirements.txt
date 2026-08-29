@@ -1,0 +1,12 @@
+# Datenschicht
+yfinance>=0.2.48
+pandas==2.2.2
+numpy==1.26.4
+
+# Web-Service
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+apscheduler==3.10.4
+python-dotenv==1.0.1
+
+# Entwicklung (im Container nicht installiert, siehe requirements-dev.txt)

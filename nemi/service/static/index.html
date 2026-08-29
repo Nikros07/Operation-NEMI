@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEMI</title>
+<style>
+  :root {
+    --bg:#0c0e12; --panel:#14171e; --panel2:#1a1e27; --line:#242936;
+    --fg:#e6e9ef; --dim:#8b93a7; --dimmer:#5c6478;
+    --long:#22c55e; --short:#ef4444; --warn:#f59e0b; --accent:#60a5fa;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--fg);
+    font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  header {
+    padding:18px 24px; border-bottom:1px solid var(--line);
+    display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
+  }
+  h1 { margin:0; font-size:20px; letter-spacing:.18em; font-weight:600; }
+  .ver { color:var(--dimmer); font-size:12px; }
+  .badge {
+    margin-left:auto; padding:4px 10px; border-radius:4px; font-size:11px;
+    letter-spacing:.08em; background:#3a2a12; color:var(--warn);
+    border:1px solid #5a4020;
+  }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+  .dot.on { background:var(--long); } .dot.off { background:var(--short); }
+  main { padding:24px; max-width:1400px; margin:0 auto; }
+  .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); margin-bottom:24px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .card h3 { margin:0 0 10px; font-size:11px; letter-spacing:.12em; color:var(--dim); font-weight:600; }
+  .big { font-size:26px; font-weight:600; }
+  .sub { color:var(--dimmer); font-size:12px; margin-top:4px; }
+  section { margin-bottom:28px; }
+  section > h2 {
+    font-size:12px; letter-spacing:.14em; color:var(--dim);
+    border-bottom:1px solid var(--line); padding-bottom:8px; margin:0 0 14px;
+    display:flex; align-items:center; gap:10px;
+  }
+  button {
+    background:var(--panel2); color:var(--fg); border:1px solid var(--line);
+    padding:5px 12px; border-radius:5px; cursor:pointer; font:inherit; font-size:12px;
+  }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  .tablewrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th {
+    text-align:left; padding:9px 12px; background:var(--panel2);
+    color:var(--dim); font-weight:600; font-size:11px; letter-spacing:.06em;
+    white-space:nowrap;
+  }
+  td { padding:9px 12px; border-top:1px solid var(--line); white-space:nowrap; }
+  tr:hover td { background:#171b24; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .long { color:var(--long); } .short { color:var(--short); }
+  .pill { padding:2px 8px; border-radius:99px; font-size:11px; border:1px solid var(--line); }
+  .empty { padding:36px; text-align:center; color:var(--dimmer); }
+  .empty .big { color:var(--dim); letter-spacing:.14em; }
+  #log {
+    background:#080a0d; border:1px solid var(--line); border-radius:8px;
+    padding:12px; height:200px; overflow-y:auto; font-size:12px; color:var(--dim);
+  }
+  #log div { padding:1px 0; }
+  .note {
+    background:#1a1410; border:1px solid #40301a; border-radius:8px;
+    padding:12px 16px; color:#d8b382; font-size:12.5px; margin-bottom:24px;
+  }
+  footer { padding:20px 24px; color:var(--dimmer); font-size:11.5px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NEMI</h1>
+  <span class="ver" id="ver">–</span>
+  <span class="ver"><span class="dot off" id="wsdot"></span><span id="wstext">verbinde…</span></span>
+  <span class="badge">PAPER · ES WIRD NICHT GEHANDELT</span>
+</header>
+
+<main>
+  <div class="note">
+    <strong>Beobachtungsmodus.</strong> Es liegt noch kein Backtest vor, und keins der
+    Setups ist validiert. Die Kandidaten unten zeigen, was der Scanner sähe — sie sind
+    keine Handelssignale. Kein Endpunkt dieses Dienstes eröffnet oder verwaltet Positionen.
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>ARCHIV</h3><div class="big" id="bars">–</div><div class="sub" id="actions">–</div></div>
+    <div class="card"><h3>UNIVERSUM</h3><div class="big" id="uni">–</div><div class="sub" id="bench">–</div></div>
+    <div class="card"><h3>LETZTER INGEST</h3><div class="big" id="ingest">–</div><div class="sub" id="ingestsub">–</div></div>
+    <div class="card"><h3>LETZTER SCAN</h3><div class="big" id="scan">–</div><div class="sub" id="scansub">–</div></div>
+  </div>
+
+  <section>
+    <h2>KANDIDATEN
+      <button id="btnscan">Scan starten</button>
+      <button id="btningest">Ingest 1d</button>
+    </h2>
+    <div id="cands"><div class="empty"><div class="big">NO TRADE</div>
+      <div style="margin-top:8px">Noch kein Scan gelaufen.</div></div></div>
+  </section>
+
+  <section>
+    <h2>ARCHIV-ABDECKUNG (1d)</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Symbol</th><th class="num">Bars</th><th>Von</th><th>Bis</th><th>Datenqualität</th></tr></thead>
+      <tbody id="cov"><tr><td colspan="5" class="empty">lädt…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>EREIGNISSE</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<footer>
+  NEMI — quantitatives Research-System. Nachfolger von Apex Capital.
+  Läuft im Beobachtungsmodus: sammelt Marktdaten und bewertet Setups.
+  Echtes Kapital erst, wenn Out-of-Sample-Tests positive Erwartung belegen.
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => (n ?? 0).toLocaleString('de-DE');
+
+function logLine(msg) {
+  const el = $('log');
+  const t = new Date().toLocaleTimeString('de-DE');
+  const d = document.createElement('div');
+  d.textContent = `${t}  ${msg}`;
+  el.appendChild(d);
+  while (el.children.length > 300) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+function relTime(iso) {
+  if (!iso) return 'nie';
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return 'gerade eben';
+  if (s < 5400) return `vor ${Math.round(s / 60)} min`;
+  if (s < 172800) return `vor ${Math.round(s / 3600)} h`;
+  return `vor ${Math.round(s / 86400)} d`;
+}
+
+function renderCandidates(rows, summary) {
+  const box = $('cands');
+  if (!rows || !rows.length) {
+    box.innerHTML = `<div class="empty"><div class="big">NO TRADE</div>
+      <div style="margin-top:8px">${summary ? summary : 'Kein Kandidat erfüllt die Kriterien.'}</div>
+      <div style="margin-top:6px;font-size:12px">Das ist der Normalfall, kein Fehler.</div></div>`;
+    return;
+  }
+  const head = `<thead><tr><th>Symbol</th><th>Richtung</th><th>Setup</th><th>Regime</th>
+    <th class="num">Entry</th><th class="num">Stop</th><th class="num">Ziel</th>
+    <th class="num">R:R</th><th class="num">Score</th><th>Band</th></tr></thead>`;
+  const body = rows.map(r => `<tr>
+    <td><strong>${r.symbol}</strong></td>
+    <td class="${r.direction === 'LONG' ? 'long' : 'short'}">${r.direction}</td>
+    <td>${r.setup}</td>
+    <td><span class="pill">${r.regime}</span></td>
+    <td class="num">${r.entry}</td><td class="num">${r.stop}</td><td class="num">${r.target}</td>
+    <td class="num">${r.rr_ratio}</td><td class="num"><strong>${r.score}</strong></td>
+    <td><span class="pill">${r.band}</span></td></tr>`).join('');
+  box.innerHTML = `<div class="tablewrap"><table>${head}<tbody>${body}</tbody></table></div>
+    <div class="sub" style="margin-top:8px">${summary || ''}</div>`;
+}
+
+async function loadStatus() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    $('ver').textContent = s.version;
+    $('bars').textContent = fmt(s.archive.total_bars);
+    $('actions').textContent = `${fmt(s.archive.corporate_actions)} Corporate Actions`;
+    $('uni').textContent = s.universe;
+    $('bench').textContent = `Benchmark ${s.benchmark}`;
+
+    const st = s.state || {};
+    $('ingest').textContent = relTime(st.last_ingest);
+    $('ingestsub').textContent = st.last_ingest
+      ? `${st.last_ingest_ok}/${st.last_ingest_total} ok · ${fmt(st.last_ingest_written)} Bars · ${st.last_ingest_seconds}s`
+      : 'noch kein Lauf';
+    $('scan').textContent = relTime(st.last_scan);
+    $('scansub').textContent = st.scan_summary || 'noch kein Lauf';
+    renderCandidates(st.candidates, st.scan_summary);
+  } catch (e) { logLine('Status-Abruf fehlgeschlagen: ' + e.message); }
+}
+
+async function loadCoverage() {
+  try {
+    const c = await (await fetch('/api/coverage?timeframe=1d')).json();
+    const rows = (c.symbols || []).slice(0, 300);
+    $('cov').innerHTML = rows.length ? rows.map(r => `<tr>
+      <td><strong>${r.symbol}</strong></td>
+      <td class="num">${fmt(r.bars)}</td><td>${r.first || '–'}</td><td>${r.last || '–'}</td>
+      <td class="${r.tradeable === false ? 'short' : ''}">${
+        r.tradeable === false ? (r.reason || 'nicht handelbar') : 'ok'}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="5" class="empty">Archiv leer — läuft ein Ingest?</td></tr>';
+  } catch (e) { logLine('Abdeckung fehlgeschlagen: ' + e.message); }
+}
+
+let ws;
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onopen = () => { $('wsdot').className = 'dot on'; $('wstext').textContent = 'live'; };
+  ws.onclose = () => {
+    $('wsdot').className = 'dot off'; $('wstext').textContent = 'getrennt';
+    setTimeout(connect, 5000);
+  };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === 'heartbeat' || m.type === 'pong') return;
+    if (m.type === 'snapshot') { loadStatus(); return; }
+    if (m.type === 'job_start') logLine(`▶ ${m.job}${m.label ? ' (' + m.label + ')' : ''} gestartet`);
+    if (m.type === 'job_done') logLine(`✓ ${m.job} fertig: ${m.ok}/${m.total} ok, ${fmt(m.written)} Bars, ${m.seconds}s`);
+    if (m.type === 'job_error') logLine(`✗ ${m.job}: ${m.error}`);
+    if (m.type === 'scan_done') {
+      logLine(`✓ Scan: ${m.summary}`);
+      renderCandidates(m.candidates, m.summary);
+      loadStatus();
+    }
+  };
+}
+
+$('btnscan').onclick = async e => {
+  e.target.disabled = true; logLine('Scan angefordert…');
+  await fetch('/api/scan', { method: 'POST' });
+  setTimeout(() => e.target.disabled = false, 4000);
+};
+$('btningest').onclick = async e => {
+  e.target.disabled = true; logLine('Ingest 1d angefordert…');
+  await fetch('/api/ingest?timeframes=1d', { method: 'POST' });
+  setTimeout(() => e.target.disabled = false, 8000);
+};
+
+connect();
+loadStatus();
+loadCoverage();
+setInterval(loadStatus, 30000);
+setInterval(loadCoverage, 300000);
+logLine('Dashboard bereit.');
+</script>
+</body>
+</html>
