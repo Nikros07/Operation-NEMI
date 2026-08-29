@@ -1,0 +1,1 @@
+"""Risikoformeln: Stops, Trailing, Positionsgröße."""
