@@ -2,249 +2,548 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>NEMI</title>
 <style>
+/* ─────────────────────────────────────────────────────────────────────────
+   Design-Tokens. Alles Sichtbare leitet sich hieraus ab — Farben, Abstände,
+   Radien und Typografie stehen an genau einer Stelle, damit das Ganze
+   abgestimmt bleibt und nicht Stück für Stück auseinanderläuft.
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  --bg:              #f5f5f7;
+  --bg-elevated:     #ffffff;
+  --bg-sunken:       #ebebed;
+  --surface-hover:   #fafafa;
+
+  --text:            #1d1d1f;
+  --text-secondary:  #6e6e73;
+  --text-tertiary:   #a1a1a6;
+
+  --separator:       rgba(0,0,0,.08);
+  --separator-solid: #e3e3e5;
+
+  --accent:          #0071e3;
+  --accent-hover:    #0077ed;
+  --positive:        #248a3d;
+  --negative:        #d70015;
+  --caution:         #9a6700;
+  --caution-bg:      #fff8e6;
+  --caution-border:  #f0dfae;
+
+  --header-blur:     rgba(245,245,247,.72);
+  --shadow-sm:       0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:       0 4px 16px rgba(0,0,0,.06);
+
+  --r-sm: 8px;  --r-md: 12px;  --r-lg: 18px;  --r-pill: 980px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px;
+  --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+          system-ui, Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+
+@media (prefers-color-scheme: dark) {
   :root {
-    --bg:#0c0e12; --panel:#14171e; --panel2:#1a1e27; --line:#242936;
-    --fg:#e6e9ef; --dim:#8b93a7; --dimmer:#5c6478;
-    --long:#22c55e; --short:#ef4444; --warn:#f59e0b; --accent:#60a5fa;
+    --bg:              #000000;
+    --bg-elevated:     #1c1c1e;
+    --bg-sunken:       #0a0a0b;
+    --surface-hover:   #242426;
+
+    --text:            #f5f5f7;
+    --text-secondary:  #98989d;
+    --text-tertiary:   #6e6e73;
+
+    --separator:       rgba(255,255,255,.1);
+    --separator-solid: #2c2c2e;
+
+    --accent:          #0a84ff;
+    --accent-hover:    #409cff;
+    --positive:        #30d158;
+    --negative:        #ff453a;
+    --caution:         #ffd60a;
+    --caution-bg:      #1f1a08;
+    --caution-border:  #3d3410;
+
+    --header-blur:     rgba(0,0,0,.72);
+    --shadow-sm:       0 1px 2px rgba(0,0,0,.3);
+    --shadow-md:       0 4px 16px rgba(0,0,0,.4);
   }
-  * { box-sizing:border-box; }
-  body {
-    margin:0; background:var(--bg); color:var(--fg);
-    font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-  }
-  header {
-    padding:18px 24px; border-bottom:1px solid var(--line);
-    display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
-  }
-  h1 { margin:0; font-size:20px; letter-spacing:.18em; font-weight:600; }
-  .ver { color:var(--dimmer); font-size:12px; }
-  .badge {
-    margin-left:auto; padding:4px 10px; border-radius:4px; font-size:11px;
-    letter-spacing:.08em; background:#3a2a12; color:var(--warn);
-    border:1px solid #5a4020;
-  }
-  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
-  .dot.on { background:var(--long); } .dot.off { background:var(--short); }
-  main { padding:24px; max-width:1400px; margin:0 auto; }
-  .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); margin-bottom:24px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
-  .card h3 { margin:0 0 10px; font-size:11px; letter-spacing:.12em; color:var(--dim); font-weight:600; }
-  .big { font-size:26px; font-weight:600; }
-  .sub { color:var(--dimmer); font-size:12px; margin-top:4px; }
-  section { margin-bottom:28px; }
-  section > h2 {
-    font-size:12px; letter-spacing:.14em; color:var(--dim);
-    border-bottom:1px solid var(--line); padding-bottom:8px; margin:0 0 14px;
-    display:flex; align-items:center; gap:10px;
-  }
-  button {
-    background:var(--panel2); color:var(--fg); border:1px solid var(--line);
-    padding:5px 12px; border-radius:5px; cursor:pointer; font:inherit; font-size:12px;
-  }
-  button:hover { border-color:var(--accent); color:var(--accent); }
-  button:disabled { opacity:.4; cursor:default; }
-  .tablewrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th {
-    text-align:left; padding:9px 12px; background:var(--panel2);
-    color:var(--dim); font-weight:600; font-size:11px; letter-spacing:.06em;
-    white-space:nowrap;
-  }
-  td { padding:9px 12px; border-top:1px solid var(--line); white-space:nowrap; }
-  tr:hover td { background:#171b24; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; }
-  .long { color:var(--long); } .short { color:var(--short); }
-  .pill { padding:2px 8px; border-radius:99px; font-size:11px; border:1px solid var(--line); }
-  .empty { padding:36px; text-align:center; color:var(--dimmer); }
-  .empty .big { color:var(--dim); letter-spacing:.14em; }
-  #log {
-    background:#080a0d; border:1px solid var(--line); border-radius:8px;
-    padding:12px; height:200px; overflow-y:auto; font-size:12px; color:var(--dim);
-  }
-  #log div { padding:1px 0; }
-  .note {
-    background:#1a1410; border:1px solid #40301a; border-radius:8px;
-    padding:12px 16px; color:#d8b382; font-size:12.5px; margin-bottom:24px;
-  }
-  footer { padding:20px 24px; color:var(--dimmer); font-size:11.5px; border-top:1px solid var(--line); }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.47;
+  letter-spacing: -.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Kopfzeile ───────────────────────────────────────────────────────────── */
+header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--header-blur);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--separator);
+}
+.header-inner {
+  max-width: 1180px; margin: 0 auto;
+  padding: var(--s-3) var(--s-5);
+  display: flex; align-items: center; gap: var(--s-3);
+}
+.wordmark {
+  font-size: 19px; font-weight: 600; letter-spacing: .04em;
+}
+.version {
+  font-size: 12px; color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.spacer { flex: 1; }
+
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 500;
+  background: var(--bg-sunken); color: var(--text-secondary);
+}
+.dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text-tertiary);
+  transition: background .3s var(--ease);
+}
+.dot.live { background: var(--positive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--positive) 18%, transparent); }
+.dot.dead { background: var(--negative); }
+
+.mode-pill {
+  padding: 5px 11px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 500;
+  background: var(--caution-bg); color: var(--caution);
+  border: 1px solid var(--caution-border);
+  white-space: nowrap;
+}
+
+/* ── Layout ──────────────────────────────────────────────────────────────── */
+main { max-width: 1180px; margin: 0 auto; padding: var(--s-7) var(--s-5) var(--s-8); }
+
+.hero { margin-bottom: var(--s-7); }
+.hero h1 {
+  font-size: 40px; font-weight: 600; letter-spacing: -.022em;
+  line-height: 1.1; margin-bottom: var(--s-3);
+}
+.hero p {
+  font-size: 17px; color: var(--text-secondary);
+  max-width: 62ch; letter-spacing: -.01em;
+}
+
+.notice {
+  margin: var(--s-5) 0 0;
+  padding: var(--s-4) var(--s-5);
+  background: var(--caution-bg);
+  border: 1px solid var(--caution-border);
+  border-radius: var(--r-md);
+  font-size: 14px; color: var(--text-secondary);
+  max-width: 72ch;
+}
+.notice strong { color: var(--caution); font-weight: 600; }
+
+section { margin-top: var(--s-7); }
+.section-head {
+  display: flex; align-items: center; gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.section-head h2 {
+  font-size: 21px; font-weight: 600; letter-spacing: -.02em;
+}
+.section-head .hint {
+  font-size: 13px; color: var(--text-tertiary);
+}
+.actions { margin-left: auto; display: flex; gap: var(--s-2); }
+
+/* ── Kennzahlen ──────────────────────────────────────────────────────────── */
+.stats {
+  display: grid; gap: var(--s-3);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.stat {
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  padding: var(--s-5);
+  box-shadow: var(--shadow-sm);
+  transition: transform .25s var(--ease), box-shadow .25s var(--ease);
+}
+.stat:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.stat .label {
+  font-size: 12px; font-weight: 500; color: var(--text-tertiary);
+  text-transform: uppercase; letter-spacing: .05em; margin-bottom: var(--s-2);
+}
+.stat .value {
+  font-size: 30px; font-weight: 600; letter-spacing: -.022em;
+  font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.stat .meta {
+  font-size: 13px; color: var(--text-secondary); margin-top: var(--s-1);
+}
+
+/* ── Karten & Tabellen ───────────────────────────────────────────────────── */
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead th {
+  text-align: left; padding: var(--s-3) var(--s-4);
+  font-size: 12px; font-weight: 500; color: var(--text-tertiary);
+  text-transform: uppercase; letter-spacing: .04em;
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap; background: var(--bg-elevated);
+  position: sticky; top: 0;
+}
+tbody td {
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { transition: background .15s var(--ease); }
+tbody tr:hover { background: var(--surface-hover); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sym { font-weight: 600; letter-spacing: -.01em; }
+.pos { color: var(--positive); font-weight: 500; }
+.neg { color: var(--negative); font-weight: 500; }
+
+.tag {
+  display: inline-block; padding: 3px 9px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 500;
+  background: var(--bg-sunken); color: var(--text-secondary);
+}
+.tag.strong { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+
+/* ── Leerzustand ─────────────────────────────────────────────────────────── */
+.empty { padding: var(--s-8) var(--s-5); text-align: center; }
+.empty .headline {
+  font-size: 24px; font-weight: 600; letter-spacing: -.02em;
+  color: var(--text-secondary); margin-bottom: var(--s-2);
+}
+.empty .detail { font-size: 14px; color: var(--text-tertiary); }
+.empty .detail + .detail { margin-top: var(--s-1); }
+
+/* ── Bedienelemente ──────────────────────────────────────────────────────── */
+button {
+  font-family: inherit; font-size: 14px; font-weight: 500;
+  padding: 7px 16px; border-radius: var(--r-pill);
+  border: 1px solid transparent; cursor: pointer;
+  transition: background .2s var(--ease), opacity .2s var(--ease);
+}
+button.primary { background: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+button.secondary {
+  background: var(--bg-sunken); color: var(--text);
+  border-color: var(--separator);
+}
+button.secondary:hover:not(:disabled) { background: var(--surface-hover); }
+button:disabled { opacity: .4; cursor: default; }
+
+input[type=search] {
+  font-family: inherit; font-size: 14px;
+  padding: 7px 14px; border-radius: var(--r-pill);
+  border: 1px solid var(--separator);
+  background: var(--bg-elevated); color: var(--text);
+  width: 200px; transition: border-color .2s var(--ease);
+}
+input[type=search]:focus { outline: none; border-color: var(--accent); }
+
+/* ── Ereignisprotokoll ───────────────────────────────────────────────────── */
+.log {
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.7;
+  color: var(--text-secondary);
+  max-height: 260px; overflow-y: auto; padding: var(--s-4);
+}
+.log .row { display: flex; gap: var(--s-3); }
+.log .t { color: var(--text-tertiary); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+footer {
+  max-width: 1180px; margin: 0 auto;
+  padding: var(--s-6) var(--s-5) var(--s-8);
+  border-top: 1px solid var(--separator);
+  font-size: 13px; color: var(--text-tertiary); line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .hero h1 { font-size: 30px; }
+  .hero p { font-size: 15px; }
+  main { padding: var(--s-5) var(--s-4) var(--s-7); }
+  .header-inner { padding: var(--s-3) var(--s-4); }
+  .mode-pill { display: none; }
+  input[type=search] { width: 140px; }
+}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>NEMI</h1>
-  <span class="ver" id="ver">–</span>
-  <span class="ver"><span class="dot off" id="wsdot"></span><span id="wstext">verbinde…</span></span>
-  <span class="badge">PAPER · ES WIRD NICHT GEHANDELT</span>
+  <div class="header-inner">
+    <span class="wordmark">NEMI</span>
+    <span class="version" id="version">—</span>
+    <span class="spacer"></span>
+    <span class="status-pill"><span class="dot" id="dot"></span><span id="conn">verbinde</span></span>
+    <span class="mode-pill">Beobachtung · kein Handel</span>
+  </div>
 </header>
 
 <main>
-  <div class="note">
-    <strong>Beobachtungsmodus.</strong> Es liegt noch kein Backtest vor, und keins der
-    Setups ist validiert. Die Kandidaten unten zeigen, was der Scanner sähe — sie sind
-    keine Handelssignale. Kein Endpunkt dieses Dienstes eröffnet oder verwaltet Positionen.
-  </div>
-
-  <div class="grid">
-    <div class="card"><h3>ARCHIV</h3><div class="big" id="bars">–</div><div class="sub" id="actions">–</div></div>
-    <div class="card"><h3>UNIVERSUM</h3><div class="big" id="uni">–</div><div class="sub" id="bench">–</div></div>
-    <div class="card"><h3>LETZTER INGEST</h3><div class="big" id="ingest">–</div><div class="sub" id="ingestsub">–</div></div>
-    <div class="card"><h3>LETZTER SCAN</h3><div class="big" id="scan">–</div><div class="sub" id="scansub">–</div></div>
+  <div class="hero">
+    <h1>Marktbeobachtung</h1>
+    <p>NEMI sammelt Marktdaten, klassifiziert Regimes und bewertet Setups —
+       ohne zu handeln. Was hier steht, ist Forschung.</p>
+    <div class="notice">
+      <strong>Nichts davon ist validiert.</strong> Es liegt kein Backtest vor,
+      und keins der sechs Setups ist geprüft. Die Kandidaten zeigen, was der
+      Scanner sähe; sie sind keine Handelssignale. Kein Endpunkt dieses Dienstes
+      eröffnet oder verwaltet Positionen.
+    </div>
   </div>
 
   <section>
-    <h2>KANDIDATEN
-      <button id="btnscan">Scan starten</button>
-      <button id="btningest">Ingest 1d</button>
-    </h2>
-    <div id="cands"><div class="empty"><div class="big">NO TRADE</div>
-      <div style="margin-top:8px">Noch kein Scan gelaufen.</div></div></div>
+    <div class="stats">
+      <div class="stat">
+        <div class="label">Archiv</div>
+        <div class="value" id="bars">—</div>
+        <div class="meta" id="actions">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Universum</div>
+        <div class="value" id="universe">—</div>
+        <div class="meta" id="benchmark">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Letzter Ingest</div>
+        <div class="value" id="ingest">—</div>
+        <div class="meta" id="ingestMeta">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Letzter Scan</div>
+        <div class="value" id="scan">—</div>
+        <div class="meta" id="scanMeta">—</div>
+      </div>
+    </div>
   </section>
 
   <section>
-    <h2>ARCHIV-ABDECKUNG (1d)</h2>
-    <div class="tablewrap"><table>
-      <thead><tr><th>Symbol</th><th class="num">Bars</th><th>Von</th><th>Bis</th><th>Datenqualität</th></tr></thead>
-      <tbody id="cov"><tr><td colspan="5" class="empty">lädt…</td></tr></tbody>
-    </table></div>
+    <div class="section-head">
+      <h2>Kandidaten</h2>
+      <span class="hint" id="candHint"></span>
+      <div class="actions">
+        <button class="secondary" id="btnIngest">Ingest</button>
+        <button class="primary" id="btnScan">Scannen</button>
+      </div>
+    </div>
+    <div class="card" id="candidates">
+      <div class="empty">
+        <div class="headline">Kein Trade</div>
+        <div class="detail">Noch kein Scan gelaufen.</div>
+      </div>
+    </div>
   </section>
 
   <section>
-    <h2>EREIGNISSE</h2>
-    <div id="log"></div>
+    <div class="section-head">
+      <h2>Abdeckung</h2>
+      <span class="hint" id="covHint">Tagesdaten</span>
+      <div class="actions">
+        <input type="search" id="filter" placeholder="Symbol filtern" autocomplete="off">
+      </div>
+    </div>
+    <div class="card scroll" style="max-height:460px">
+      <table>
+        <thead><tr>
+          <th>Symbol</th><th class="num">Bars</th><th>Von</th><th>Bis</th><th>Qualität</th>
+        </tr></thead>
+        <tbody id="coverage">
+          <tr><td colspan="5" class="empty detail">lädt …</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Aktivität</h2></div>
+    <div class="card"><div class="log" id="log"></div></div>
   </section>
 </main>
 
 <footer>
-  NEMI — quantitatives Research-System. Nachfolger von Apex Capital.
-  Läuft im Beobachtungsmodus: sammelt Marktdaten und bewertet Setups.
+  NEMI — quantitatives Research-System, Nachfolger von Apex Capital.<br>
   Echtes Kapital erst, wenn Out-of-Sample-Tests positive Erwartung belegen.
 </footer>
 
 <script>
 const $ = id => document.getElementById(id);
-const fmt = n => (n ?? 0).toLocaleString('de-DE');
+const num = n => (n ?? 0).toLocaleString('de-DE');
 
-function logLine(msg) {
-  const el = $('log');
-  const t = new Date().toLocaleTimeString('de-DE');
-  const d = document.createElement('div');
-  d.textContent = `${t}  ${msg}`;
-  el.appendChild(d);
-  while (el.children.length > 300) el.removeChild(el.firstChild);
-  el.scrollTop = el.scrollHeight;
+let coverageCache = [];
+
+function log(msg) {
+  const box = $('log');
+  const row = document.createElement('div');
+  row.className = 'row';
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = new Date().toLocaleTimeString('de-DE');
+  const m = document.createElement('span');
+  m.textContent = msg;
+  row.append(t, m);
+  box.appendChild(row);
+  while (box.children.length > 200) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
 }
 
-function relTime(iso) {
+function ago(iso) {
   if (!iso) return 'nie';
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 90) return 'gerade eben';
-  if (s < 5400) return `vor ${Math.round(s / 60)} min`;
-  if (s < 172800) return `vor ${Math.round(s / 3600)} h`;
-  return `vor ${Math.round(s / 86400)} d`;
+  if (s < 90) return 'gerade';
+  if (s < 5400) return Math.round(s / 60) + ' min';
+  if (s < 172800) return Math.round(s / 3600) + ' h';
+  return Math.round(s / 86400) + ' d';
 }
 
 function renderCandidates(rows, summary) {
-  const box = $('cands');
+  const box = $('candidates');
+  $('candHint').textContent = summary || '';
+
   if (!rows || !rows.length) {
-    box.innerHTML = `<div class="empty"><div class="big">NO TRADE</div>
-      <div style="margin-top:8px">${summary ? summary : 'Kein Kandidat erfüllt die Kriterien.'}</div>
-      <div style="margin-top:6px;font-size:12px">Das ist der Normalfall, kein Fehler.</div></div>`;
+    box.innerHTML = `<div class="empty">
+      <div class="headline">Kein Trade</div>
+      <div class="detail">Kein Kandidat erfüllt die Kriterien.</div>
+      <div class="detail">Das ist der Normalfall — rund 10 % der Marktzeit ist trendend.</div>
+    </div>`;
     return;
   }
-  const head = `<thead><tr><th>Symbol</th><th>Richtung</th><th>Setup</th><th>Regime</th>
-    <th class="num">Entry</th><th class="num">Stop</th><th class="num">Ziel</th>
-    <th class="num">R:R</th><th class="num">Score</th><th>Band</th></tr></thead>`;
-  const body = rows.map(r => `<tr>
-    <td><strong>${r.symbol}</strong></td>
-    <td class="${r.direction === 'LONG' ? 'long' : 'short'}">${r.direction}</td>
-    <td>${r.setup}</td>
-    <td><span class="pill">${r.regime}</span></td>
-    <td class="num">${r.entry}</td><td class="num">${r.stop}</td><td class="num">${r.target}</td>
-    <td class="num">${r.rr_ratio}</td><td class="num"><strong>${r.score}</strong></td>
-    <td><span class="pill">${r.band}</span></td></tr>`).join('');
-  box.innerHTML = `<div class="tablewrap"><table>${head}<tbody>${body}</tbody></table></div>
-    <div class="sub" style="margin-top:8px">${summary || ''}</div>`;
+
+  const rowsHtml = rows.map(r => `<tr>
+      <td class="sym">${r.symbol}</td>
+      <td class="${r.direction === 'LONG' ? 'pos' : 'neg'}">${r.direction}</td>
+      <td>${r.setup.replace(/_/g, ' ')}</td>
+      <td><span class="tag">${r.regime}</span></td>
+      <td class="num">${r.entry}</td>
+      <td class="num">${r.stop}</td>
+      <td class="num">${r.target}</td>
+      <td class="num">${r.rr_ratio}</td>
+      <td class="num"><strong>${r.score}</strong></td>
+      <td><span class="tag strong">${r.band}</span></td>
+    </tr>`).join('');
+
+  box.className = 'card scroll';
+  box.innerHTML = `<table><thead><tr>
+      <th>Symbol</th><th>Richtung</th><th>Setup</th><th>Regime</th>
+      <th class="num">Entry</th><th class="num">Stop</th><th class="num">Ziel</th>
+      <th class="num">R:R</th><th class="num">Score</th><th>Band</th>
+    </tr></thead><tbody>${rowsHtml}</tbody></table>`;
+}
+
+function renderCoverage() {
+  const q = $('filter').value.trim().toUpperCase();
+  const rows = coverageCache.filter(r => !q || r.symbol.includes(q));
+  $('covHint').textContent = `Tagesdaten · ${rows.length} Symbole`;
+
+  $('coverage').innerHTML = rows.length ? rows.map(r => `<tr>
+      <td class="sym">${r.symbol}</td>
+      <td class="num">${num(r.bars)}</td>
+      <td>${r.first || '—'}</td>
+      <td>${r.last || '—'}</td>
+      <td>${r.tradeable === false
+        ? `<span class="neg">${r.reason || 'nicht handelbar'}</span>`
+        : '<span class="tag">ok</span>'}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="5" class="empty detail">Keine Treffer.</td></tr>';
 }
 
 async function loadStatus() {
   try {
     const s = await (await fetch('/api/status')).json();
-    $('ver').textContent = s.version;
-    $('bars').textContent = fmt(s.archive.total_bars);
-    $('actions').textContent = `${fmt(s.archive.corporate_actions)} Corporate Actions`;
-    $('uni').textContent = s.universe;
-    $('bench').textContent = `Benchmark ${s.benchmark}`;
+    $('version').textContent = s.version;
+    $('bars').textContent = num(s.archive.total_bars);
+    $('actions').textContent = num(s.archive.corporate_actions) + ' Corporate Actions';
+    $('universe').textContent = s.universe;
+    $('benchmark').textContent = 'Benchmark ' + s.benchmark;
 
     const st = s.state || {};
-    $('ingest').textContent = relTime(st.last_ingest);
-    $('ingestsub').textContent = st.last_ingest
-      ? `${st.last_ingest_ok}/${st.last_ingest_total} ok · ${fmt(st.last_ingest_written)} Bars · ${st.last_ingest_seconds}s`
+    $('ingest').textContent = ago(st.last_ingest);
+    $('ingestMeta').textContent = st.last_ingest
+      ? `${st.last_ingest_ok}/${st.last_ingest_total} ok · ${num(st.last_ingest_written)} Bars`
       : 'noch kein Lauf';
-    $('scan').textContent = relTime(st.last_scan);
-    $('scansub').textContent = st.scan_summary || 'noch kein Lauf';
+    $('scan').textContent = ago(st.last_scan);
+    $('scanMeta').textContent = st.last_scan
+      ? `${(st.candidates || []).length} Kandidaten` : 'noch kein Lauf';
+
     renderCandidates(st.candidates, st.scan_summary);
-  } catch (e) { logLine('Status-Abruf fehlgeschlagen: ' + e.message); }
+  } catch (e) { log('Status fehlgeschlagen: ' + e.message); }
 }
 
 async function loadCoverage() {
   try {
     const c = await (await fetch('/api/coverage?timeframe=1d')).json();
-    const rows = (c.symbols || []).slice(0, 300);
-    $('cov').innerHTML = rows.length ? rows.map(r => `<tr>
-      <td><strong>${r.symbol}</strong></td>
-      <td class="num">${fmt(r.bars)}</td><td>${r.first || '–'}</td><td>${r.last || '–'}</td>
-      <td class="${r.tradeable === false ? 'short' : ''}">${
-        r.tradeable === false ? (r.reason || 'nicht handelbar') : 'ok'}</td>
-    </tr>`).join('')
-    : '<tr><td colspan="5" class="empty">Archiv leer — läuft ein Ingest?</td></tr>';
-  } catch (e) { logLine('Abdeckung fehlgeschlagen: ' + e.message); }
+    coverageCache = c.symbols || [];
+    renderCoverage();
+  } catch (e) { log('Abdeckung fehlgeschlagen: ' + e.message); }
 }
 
 let ws;
 function connect() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
-  ws.onopen = () => { $('wsdot').className = 'dot on'; $('wstext').textContent = 'live'; };
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/ws');
+  ws.onopen = () => { $('dot').className = 'dot live'; $('conn').textContent = 'live'; };
   ws.onclose = () => {
-    $('wsdot').className = 'dot off'; $('wstext').textContent = 'getrennt';
+    $('dot').className = 'dot dead'; $('conn').textContent = 'getrennt';
     setTimeout(connect, 5000);
   };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.type === 'heartbeat' || m.type === 'pong') return;
-    if (m.type === 'snapshot') { loadStatus(); return; }
-    if (m.type === 'job_start') logLine(`▶ ${m.job}${m.label ? ' (' + m.label + ')' : ''} gestartet`);
-    if (m.type === 'job_done') logLine(`✓ ${m.job} fertig: ${m.ok}/${m.total} ok, ${fmt(m.written)} Bars, ${m.seconds}s`);
-    if (m.type === 'job_error') logLine(`✗ ${m.job}: ${m.error}`);
+    if (m.type === 'snapshot') return loadStatus();
+    if (m.type === 'job_start') log(`${m.job}${m.label ? ' (' + m.label + ')' : ''} gestartet`);
+    if (m.type === 'job_done') log(`${m.job} fertig — ${m.ok}/${m.total} ok, ${num(m.written)} Bars, ${m.seconds}s`);
+    if (m.type === 'job_error') log(`${m.job} fehlgeschlagen: ${m.error}`);
     if (m.type === 'scan_done') {
-      logLine(`✓ Scan: ${m.summary}`);
+      log(`Scan — ${m.summary}`);
       renderCandidates(m.candidates, m.summary);
       loadStatus();
     }
   };
 }
 
-$('btnscan').onclick = async e => {
-  e.target.disabled = true; logLine('Scan angefordert…');
+$('btnScan').onclick = async e => {
+  e.target.disabled = true; log('Scan angefordert');
   await fetch('/api/scan', { method: 'POST' });
   setTimeout(() => e.target.disabled = false, 4000);
 };
-$('btningest').onclick = async e => {
-  e.target.disabled = true; logLine('Ingest 1d angefordert…');
+$('btnIngest').onclick = async e => {
+  e.target.disabled = true; log('Ingest angefordert (1d)');
   await fetch('/api/ingest?timeframes=1d', { method: 'POST' });
   setTimeout(() => e.target.disabled = false, 8000);
 };
+$('filter').oninput = renderCoverage;
 
 connect();
 loadStatus();
 loadCoverage();
 setInterval(loadStatus, 30000);
 setInterval(loadCoverage, 300000);
-logLine('Dashboard bereit.');
 </script>
 </body>
 </html>
