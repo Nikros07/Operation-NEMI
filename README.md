@@ -54,7 +54,8 @@ default to INVEST."*
 In NEMI ist **NO TRADE das Standardergebnis**, kein Fehlerfall. Es existiert
 kein Fallback-Pfad, und es darf keiner hinzukommen.
 
-Die vollständige Analyse steht in [docs/AUDIT.md](docs/AUDIT.md).
+Die vollständige Analyse steht in [docs/AUDIT.md](docs/AUDIT.md), die
+ursprüngliche Projektvision in [docs/VISION.md](docs/VISION.md).
 
 ---
 
