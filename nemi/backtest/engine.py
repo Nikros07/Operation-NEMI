@@ -111,6 +111,13 @@ class BacktestConfig:
     setups: SetupConfig = field(default_factory=SetupConfig)
     quality: DataQualityConfig = field(default_factory=DataQualityConfig)
     min_score: float = 50.0
+    # Nur diese Setups handeln. None = alle.
+    #
+    # Existiert für die Walk-forward-Auswahl (§34): Setups werden auf einem
+    # Trainingszeitraum ausgewählt und auf zurückgehaltenen Daten geprüft. Sie
+    # auf denselben Daten auszuwählen, auf denen anschließend gemessen wird,
+    # wäre genau die Überanpassung, vor der §39 warnt.
+    enabled_setups: tuple[str, ...] | None = None
     # Nach so vielen Bars ohne Stop- oder Zieltreffer wird glattgestellt. None =
     # unbegrenzt halten. Bewusst konservativ voreingestellt: Apex' Zwangsausstieg
     # nach 48 Stunden war auf Tagesdaten zwei Kerzen und damit reines Rauschen
@@ -216,6 +223,8 @@ def prepare_signals(
 
     if not signals.empty:
         signals = signals.copy()
+        if cfg.enabled_setups is not None:
+            signals = signals[signals["setup"].isin(cfg.enabled_setups)]
         signals["score"] = composite_score(signals, DEFAULT_WEIGHTS)
         signals = signals[signals["score"].notna() & (signals["score"] >= cfg.min_score)]
         signals = signals.set_index(pd.DatetimeIndex(signals["ts"]))
