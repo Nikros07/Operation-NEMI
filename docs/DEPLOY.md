@@ -84,7 +84,8 @@ Größenordnung, gemessen an ~94,5 Bytes pro Bar:
 | `NEMI_CONCURRENCY` | `4` | Höher = mehr RAM. Auf dem Starter-Plan nicht erhöhen |
 | `NEMI_SCAN_ON_BOOT` | `1` | Nach dem Start einmal scannen, damit das Dashboard nicht leer ist |
 | `NEMI_LOG_LEVEL` | `INFO` | |
-| `NEMI_BACKFILL_DAYS` | — | Nur für `nemi.jobs`, siehe unten |
+| `NEMI_BOOTSTRAP` | `1` | Leeres Archiv beim Start automatisch befüllen |
+| `NEMI_BACKFILL_DAYS` | `1500` | Historie der Erstbefüllung, in Tagen |
 
 `PORT` setzt Railway selbst — nicht manuell setzen.
 
@@ -92,17 +93,33 @@ Keine API-Keys nötig. NEMI nutzt bisher ausschließlich Yahoo Finance und
 braucht weder OpenRouter noch Tavily — die AI-Schicht kommt erst, wenn der
 quantitative Kern belegt ist (§31).
 
-### 4. Erster Lauf: Backfill
+### 4. Erster Lauf — passiert von selbst
 
-Das frische Volume ist leer. Einmalig über die Railway-Shell:
+**Nichts zu tun.** Findet der Dienst beim Start ein leeres Archiv, stößt er die
+Erstbefüllung automatisch an. Ohne das stünde das Dashboard bis zum ersten
+geplanten Lauf leer da, und das sähe nach einem Defekt aus, obwohl nur noch
+keine Daten da sind.
+
+Der Ablauf beim ersten Start:
+
+1. Healthcheck antwortet sofort (Railway wertet den Deploy als erfolgreich)
+2. Fünf Sekunden später beginnt der Ingest im Hintergrund
+3. Nach 10–25 Minuten ist das Archiv gefüllt, ein Scan läuft, das Dashboard steht
+4. Ab dann übernimmt der Scheduler; Folgeläufe brauchen ein bis zwei Minuten
+
+Steuerbar über `NEMI_BACKFILL_DAYS` (Standard 1500 Tage ≈ 6 Jahre) und
+abschaltbar über `NEMI_BOOTSTRAP=0`.
+
+Manuell nachziehen lässt sich das jederzeit über die Railway-Shell:
 
 ```bash
 NEMI_BACKFILL_DAYS=3000 python -m nemi.jobs
 ```
 
-Der Lauf dauert je nach Timeframe-Auswahl 10–25 Minuten. Danach übernimmt der
-Scheduler; die Folgeläufe arbeiten inkrementell und brauchen ein bis zwei
-Minuten.
+`NEMI_BACKFILL_DAYS` wirkt auch **rückwärts** über ein bestehendes Archiv. Das
+ist wichtig: inkrementelle Läufe verschieben nur die Vorderkante, und ein mit zu
+kurzem Backfill angelegtes Symbol behielte sonst dauerhaft weniger Historie als
+der Rest des Universums — eine stille Verzerrung für jeden Backtest darüber.
 
 `NEMI_BACKFILL_DAYS` wirkt seit dem Fix auch **rückwärts** über ein bereits
 bestehendes Archiv. Das ist wichtig: inkrementelle Läufe verschieben nur die

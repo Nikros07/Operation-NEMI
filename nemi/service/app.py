@@ -105,18 +105,24 @@ async def lifespan(app: FastAPI):
     log.info("  Modus: PAPER / BEOBACHTUNG — es wird nicht gehandelt")
     log.info("=" * 60)
 
-    if stats["total_bars"] == 0:
-        log.warning(
-            "Archiv leer. Ist ein Volume auf /data gemountet? Ohne Volume ist "
-            "die Datenbank nach jedem Redeploy weg."
-        )
-
     try:
         setup_scheduler(broadcast)
     except Exception as exc:  # noqa: BLE001 — Dienst soll auch ohne Scheduler antworten
         log.exception("Scheduler-Start fehlgeschlagen: %s", exc)
 
-    if os.getenv("NEMI_SCAN_ON_BOOT", "1") == "1":
+    if stats["total_bars"] == 0:
+        # Frisches Volume. Ohne Erstbefüllung stünde das Dashboard bis zum
+        # ersten geplanten Lauf leer da, und das sähe nach einem Defekt aus,
+        # obwohl nur noch keine Daten da sind. Deshalb wird hier einmalig
+        # angestoßen — im Hintergrund, damit der Healthcheck sofort antwortet
+        # und Railway den Deploy nicht als fehlgeschlagen wertet.
+        log.warning(
+            "Archiv leer — starte Erstbefüllung. Läuft kein Volume auf /data, "
+            "ist die Datenbank nach jedem Redeploy wieder weg."
+        )
+        if os.getenv("NEMI_BOOTSTRAP", "1") == "1":
+            asyncio.create_task(_bootstrap_archive())
+    elif os.getenv("NEMI_SCAN_ON_BOOT", "1") == "1":
         asyncio.create_task(_boot_scan())
 
     yield
@@ -126,6 +132,41 @@ async def lifespan(app: FastAPI):
     if sched and sched.running:
         sched.shutdown(wait=False)
     log.info("NEMI beendet.")
+
+
+async def _bootstrap_archive() -> None:
+    """
+    Erstbefüllung eines leeren Archivs.
+
+    Läuft nur, wenn wirklich null Bars vorliegen — bei jedem weiteren Start
+    übernimmt der normale inkrementelle Lauf. Die Historie wird bewusst über
+    `NEMI_BACKFILL_DAYS` gesteuert und nicht fest verdrahtet: mehr Historie
+    kostet Volume, und wie viel sinnvoll ist, hängt am Plan.
+    """
+    from nemi.config import Timeframe
+    from nemi.service.scheduler import run_ingest, run_scan
+
+    await asyncio.sleep(5)  # Healthcheck zuerst bedienen
+    days = int(os.getenv("NEMI_BACKFILL_DAYS", "1500"))
+    raw = os.getenv("NEMI_TIMEFRAMES", "1d,1h,15m,5m")
+    timeframes = []
+    for part in raw.split(","):
+        part = part.strip()
+        if part:
+            try:
+                timeframes.append(Timeframe(part))
+            except ValueError:
+                log.warning("unbekannter Timeframe %r übersprungen", part)
+
+    log.info("Erstbefüllung: %d Tage Historie, Timeframes %s",
+             days, ",".join(t.value for t in timeframes))
+    os.environ.setdefault("NEMI_BACKFILL_DAYS", str(days))
+    try:
+        await run_ingest(timeframes or [Timeframe.D1], "bootstrap")
+        await run_scan()
+        log.info("Erstbefüllung abgeschlossen.")
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Erstbefüllung fehlgeschlagen: %s", exc)
 
 
 async def _boot_scan() -> None:
