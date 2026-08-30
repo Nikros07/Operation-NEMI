@@ -117,6 +117,26 @@ class BacktestConfig:
     # (AUDIT §2.6) — hier ist es ein Parameter, keine eingebaute Überzeugung.
     max_holding_bars: int | None = None
 
+    # Fenster, über das der Drawdown für die RISIKOSTEUERUNG gemessen wird.
+    #
+    # Gegen den Allzeithöchststand zu messen erzeugt einen absorbierenden
+    # Zustand: Erreicht die Leiter ihre kritische Stufe, während kein Trade
+    # offen ist, wird das Depot eingefroren — und ein eingefrorenes Depot kann
+    # sich nicht erholen, also bleibt die Sperre für immer. Im ersten Lauf hat
+    # sich das aggressive Profil auf diese Weise am 03.11.2022 bei 28,3%
+    # ausgesperrt und danach 916 Signale blockiert, drei Jahre und zehn Monate
+    # lang.
+    #
+    # Ein rollierendes Fenster löst das: bleibt die Equity flach, sinkt der
+    # Referenzhöchststand nach und nach auf das aktuelle Niveau, der gemessene
+    # Drawdown fällt, und das System wird wieder handlungsfähig. Für die
+    # BERICHTERSTATTUNG bleibt weiterhin der Allzeit-Drawdown maßgeblich —
+    # gesteuert wird rollierend, berichtet wird ehrlich.
+    #
+    # None = gegen den Allzeithöchststand messen (der ursprüngliche Fehler,
+    # nur für Vergleichsläufe).
+    drawdown_lookback_bars: int | None = 252
+
 
 @dataclass
 class BacktestResult:
@@ -398,7 +418,10 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                     continue
 
                 direction = int(row["direction"])
-                dd_mult = drawdown_multiplier_from_ladder(state_marked.drawdown, cfg.profile)
+                gating_dd = _rolling_drawdown(
+                    equity_points, state_marked.equity, cfg.drawdown_lookback_bars
+                )
+                dd_mult = drawdown_multiplier_from_ladder(gating_dd, cfg.profile)
                 if dd_mult <= 0:
                     _note("drawdown ladder")
                     continue
@@ -473,6 +496,28 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
         trades=_trades_frame(trades), equity=equity, benchmark_equity=benchmark,
         fills=fills, config=cfg, rejected=rejected,
     )
+
+
+def _rolling_drawdown(
+    history: list[tuple[pd.Timestamp, float]],
+    current_equity: float,
+    lookback: int | None,
+) -> float:
+    """
+    Drawdown gegen den Höchststand der letzten `lookback` Bars.
+
+    Bei `lookback=None` wird gegen den Allzeithöchststand gemessen — das ist die
+    Variante, die sich aussperren kann, und existiert nur noch für
+    Vergleichsläufe. Siehe `BacktestConfig.drawdown_lookback_bars`.
+    """
+    if not history:
+        return 0.0
+    window = history if lookback is None else history[-lookback:]
+    peak = max(v for _t, v in window)
+    peak = max(peak, current_equity)
+    if peak <= 0:
+        return 0.0
+    return max(0.0, (peak - current_equity) / peak)
 
 
 def _current_marks(

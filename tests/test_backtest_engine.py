@@ -306,3 +306,49 @@ def test_benchmark_is_attached_when_configured(store):
 def test_summary_mentions_benchmark(store):
     r = run(store, cfg(benchmark_symbol="BENCH"))
     assert "Benchmark" in r.summary()
+
+
+# ─── Regression: absorbierender Drawdown-Zustand ─────────────────────────────
+
+def test_rolling_drawdown_releases_when_equity_stays_flat():
+    """
+    Regression zum schwersten Fehler des ersten Echtlaufs: gegen den
+    Allzeithöchststand gemessen sperrt die Leiter das Depot dauerhaft aus,
+    sobald sie bei flachem Buch auslöst — ohne Trades keine Erholung, ohne
+    Erholung keine Trades. Das aggressive Profil stand so 3 Jahre und 10 Monate
+    still.
+
+    Mit rollierendem Fenster sinkt der Referenzhöchststand nach, sobald er aus
+    dem Fenster fällt, und das System wird wieder handlungsfähig.
+    """
+    from nemi.backtest.engine import _rolling_drawdown
+
+    ts = pd.date_range("2020-01-01", periods=400, freq="1D", tz="UTC")
+    # Hoch bei 2000, danach dauerhaft flach bei 1400 (-30%).
+    values = [2000.0] * 50 + [1400.0] * 350
+    history = list(zip(ts, values))
+
+    # Allzeit: der Einbruch bleibt für immer sichtbar.
+    assert _rolling_drawdown(history, 1400.0, None) == pytest.approx(0.30)
+
+    # Rollierend über 252 Bars: das Hoch ist aus dem Fenster gefallen.
+    assert _rolling_drawdown(history, 1400.0, 252) == pytest.approx(0.0)
+
+
+def test_rolling_drawdown_still_sees_a_recent_crash():
+    """Die Entsperrung darf einen frischen Einbruch nicht verstecken."""
+    from nemi.backtest.engine import _rolling_drawdown
+
+    ts = pd.date_range("2020-01-01", periods=300, freq="1D", tz="UTC")
+    values = [1000.0] * 290 + [2000.0] * 5 + [1400.0] * 5
+    history = list(zip(ts, values))
+    assert _rolling_drawdown(history, 1400.0, 252) == pytest.approx(0.30)
+
+
+def test_rolling_drawdown_is_never_negative():
+    from nemi.backtest.engine import _rolling_drawdown
+
+    ts = pd.date_range("2020-01-01", periods=10, freq="1D", tz="UTC")
+    history = list(zip(ts, [1000.0] * 10))
+    assert _rolling_drawdown(history, 1500.0, 252) == 0.0
+    assert _rolling_drawdown([], 1000.0, 252) == 0.0
