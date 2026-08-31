@@ -4,6 +4,8 @@ NEMI command line.
     python -m nemi.cli ingest [--symbols SPY,AAPL] [--timeframes 1d,1h] [--backfill 800]
     python -m nemi.cli status
     python -m nemi.cli bars SPY --timeframe 1d --limit 20
+    python -m nemi.cli scan
+    python -m nemi.cli backtest [--profiles balanced] [--start 2019-01-01]
 
 Deliberately thin: the CLI parses arguments and prints, and holds no logic of
 its own. Everything it calls is importable and testable without it.
@@ -111,6 +113,49 @@ def cmd_bars(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backtest(args: argparse.Namespace) -> int:
+    from nemi.backtest import engine as bt_engine
+    from nemi.backtest import metrics as bt_metrics
+    from nemi.config import PROFILES
+
+    store = BarStore(SETTINGS.db_path)
+    tf = _parse_timeframes(args.timeframe)[0]
+    symbols = (
+        tuple(s.strip().upper() for s in args.symbols.split(",") if s.strip())
+        if args.symbols else SETTINGS.universe
+    )
+    start = pd.Timestamp(args.start, tz="UTC") if args.start else None
+    end = pd.Timestamp(args.end, tz="UTC") if args.end else None
+
+    names = (
+        [p.strip() for p in args.profiles.split(",") if p.strip()]
+        if args.profiles else list(PROFILES.keys())
+    )
+    unknown = [n for n in names if n not in PROFILES]
+    if unknown:
+        raise SystemExit(
+            f"unknown profile(s) {', '.join(unknown)} — valid: {', '.join(PROFILES)}"
+        )
+
+    reports = {}
+    for name in names:
+        cfg = bt_engine.BacktestConfig(
+            profile=PROFILES[name], timeframe=tf, symbols=symbols,
+            start=start, end=end, benchmark_symbol=SETTINGS.benchmark,
+        )
+        result = bt_engine.run(store, cfg)
+        print(f"\n=== {name} ===")
+        print(result.summary())
+        reports[name] = bt_metrics.compute(
+            result.trades, result.equity, result.benchmark_equity, tf
+        )
+
+    if len(reports) > 1:
+        print()
+        print(bt_metrics.scorecard(reports))
+    return 0
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     from nemi.engine.scanner import ScanConfig, scan
 
@@ -174,6 +219,15 @@ def main(argv: list[str] | None = None) -> int:
     p_scan.add_argument("--history", action="store_true",
                         help="every historical occurrence, not just the latest bar")
     p_scan.set_defaults(func=cmd_scan)
+
+    p_bt = sub.add_parser("backtest", help="run the event-driven backtester over the archive")
+    p_bt.add_argument("--symbols", help="comma-separated; default is the configured universe")
+    p_bt.add_argument("--timeframe", default="1d")
+    p_bt.add_argument("--profiles", default=None,
+                      help="comma-separated (conservative,balanced,aggressive); default all")
+    p_bt.add_argument("--start", default=None, help="e.g. 2019-01-01")
+    p_bt.add_argument("--end", default=None, help="e.g. 2026-08-27")
+    p_bt.set_defaults(func=cmd_backtest)
 
     args = parser.parse_args(argv)
     return args.func(args)
