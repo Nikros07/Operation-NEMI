@@ -10,7 +10,7 @@
 [![Python](https://img.shields.io/badge/PYTHON-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](#stack)
 [![FastAPI](https://img.shields.io/badge/FASTAPI-ASYNC-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#stack)
 [![Docker](https://img.shields.io/badge/DEPLOY-RAILWAY-8b5cf6?style=for-the-badge&logo=railway&logoColor=white)](#deployment)
-[![Tests](https://img.shields.io/badge/TESTS-122-22c55e?style=for-the-badge)](#tests)
+[![Tests](https://img.shields.io/badge/TESTS-397-22c55e?style=for-the-badge)](#tests)
 
 [![Modus](https://img.shields.io/badge/MODUS-BEOBACHTUNG-f59e0b?style=for-the-badge)](#status)
 [![Kapital](https://img.shields.io/badge/KAPITAL-KEINS-ef4444?style=for-the-badge)](#status)
@@ -97,10 +97,15 @@ nirgends auf den Profilnamen verzweigt.
 | Setup-Bibliothek, 6 Setups, beide Richtungen | fertig |
 | Scanner, Composite Score, Ranking | fertig |
 | Web-Service + Dashboard + Scheduler | fertig |
-| **Expected Value, Decision Engine** | offen |
-| **Risiko, Sizing, Portfolio, Korrelation** | offen |
-| **Backtester, Walk-forward, Monte Carlo** | offen |
+| Expected Value, Decision Engine | fertig |
+| Risiko, Sizing, Portfolio, Korrelation | fertig |
+| Backtester, Walk-forward, Monte Carlo | fertig — erster Lauf negativ, siehe [docs/RESULTS.md](RESULTS.md) |
 | **Paper Trading, Human-in-the-Loop** | offen |
+
+Die ersten drei sind als Bibliothek fertig und über `python -m nemi.cli
+backtest` erreichbar, aber noch nicht an den Web-Service angebunden — das
+Ergebnis in RESULTS.md ist negativ, und §41 verbietet den Schritt zu Paper
+Trading, solange keine Konfiguration positive Out-of-Sample-Erwartung zeigt.
 
 ---
 
@@ -178,6 +183,7 @@ python -m nemi.cli ingest --timeframes 1d --backfill 3000   # Archiv aufbauen
 python -m nemi.cli status                                    # Abdeckung
 python -m nemi.cli scan                                      # Kandidaten
 python -m nemi.cli bars SPY --limit 20 --as-of 2026-06-01    # Bars ansehen
+python -m nemi.cli backtest --start 2019-01-01                # Profile + Scorecard
 
 uvicorn nemi.service.app:app --port 8000                     # Dashboard
 pytest                                                        # Tests
@@ -213,7 +219,7 @@ erst, wenn der Kern belegt ist — und NEMI läuft ohne sie vollständig weiter.
 
 ## Tests
 
-122 Tests. Die tragenden prüfen Eigenschaften, nicht Zeilen:
+397 Tests. Die tragenden prüfen Eigenschaften, nicht Zeilen:
 
 - Jedes Feature wird auf abgeschnittenen Daten neu berechnet; die Überlappung
   muss exakt übereinstimmen — so wird Kausalität bewiesen statt behauptet.
