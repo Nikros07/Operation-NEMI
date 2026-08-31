@@ -11,8 +11,12 @@
 
 **NEMI ist in der jetzigen Form nicht profitabel.** Die Erwartung ist negativ,
 und zwar mit belastbarer statistischer Sicherheit. Zwei der sechs Setups sind
-eindeutig verlustbringend, zwei sind vielversprechend, aber unbewiesen, und
-jedes Jahr seit 2020 ist negativ.
+eindeutig verlustbringend, und jedes Jahr seit 2020 ist negativ.
+
+Das beste verbleibende Setup wurde im Walk-forward geprüft und fiel durch: in
+**allen vier** Testfenstern negativ, bei einem mittleren Abfall von +0,374 R
+zwischen Auswahl und Messung (Abschnitt 6). Der Vorteil existierte nur in den
+Daten, auf denen er ausgewählt wurde.
 
 | Profil | Trades | Rendite | Max. DD | Sharpe | Erwartung |
 |---|---|---|---|---|---|
@@ -141,29 +145,74 @@ Kontrolle — es findet nur keinen Vorteil.
 
 ---
 
-## 6. Empfehlung
+## 6. Walk-forward — der entscheidende Test
+
+Die offene Frage nach Abschnitt 2 lautete: Halten `trend_breakout_long` und
+`range_reversion_long` stand, wenn man sie auf einem Zeitraum auswählt und auf
+einem anderen misst? Vier Folds, Auswahl jeweils auf der gesamten
+Vergangenheit, Messung auf dem darauffolgenden Jahr.
+
+| Fold | Training | Test | Trades | Erw. Training | Erw. Test | Hält |
+|---|---|---|---|---|---|---|
+| 0 | 2019-01 – 2022-10 | 2022-10 – 2023-09 | 7 | +0,407 | **−0,508** | n/a |
+| 1 | 2019-01 – 2023-09 | 2023-09 – 2024-09 | 16 | +0,266 | **−0,236** | nein |
+| 2 | 2019-01 – 2024-09 | 2024-09 – 2025-08 | 12 | +0,103 | **−0,222** | nein |
+| 3 | 2019-01 – 2025-08 | 2025-08 – 2026-08 | 12 | +0,047 | **−0,248** | nein |
+
+**Folds mit positivem Testergebnis: 0 % (0 von 3 auswertbaren).**
+**Mittlerer Abfall Training → Test: +0,374 R.**
+
+Alle vier Folds wählten dasselbe Setup: `trend_breakout_long` — das im
+Gesamtzeitraum beste. In jedem einzelnen Testfenster verlor es Geld.
+
+Zwei Beobachtungen dazu:
+
+**Der Vorteil war ein In-Sample-Artefakt.** Ein Abfall von +0,374 R zwischen
+Auswahl und Messung bedeutet, dass die Auswahl das Trainingsfenster beschrieben
+hat, nicht den Markt. Genau dafür existiert dieses Verfahren.
+
+**Die Trainingserwartung selbst zerfällt.** +0,407 → +0,266 → +0,103 → +0,047,
+je mehr Jahre hinzukommen. Das passt zum Befund aus Abschnitt 4: der Vorteil
+steckte in 2020 und verdünnt sich mit jedem weiteren Jahr, das dazukommt. Bei
+Fold 3 ist er im Training praktisch verschwunden — noch bevor der Test beginnt.
+
+Damit ist die Frage beantwortet. Es gibt **kein Setup mit nachgewiesenem
+Vorteil**, auch nicht das beste.
+
+---
+
+## 7. Empfehlung
 
 **Kein Kapital.** Weder real noch als Paper-Trading mit Erwartungshaltung.
 
 Konkrete nächste Schritte, nach Priorität:
 
-1. **`range_reversion_short` und `trend_pullback_long` streichen.** Beide
-   Konfidenzintervalle liegen vollständig unter null, und für beide gibt es eine
-   strukturelle Erklärung. Das ist keine Kurvenanpassung, sondern das Entfernen
-   von Komponenten, die nachweislich schaden.
+Der Walk-forward hat den naheliegenden Weg — schlechte Setups streichen, gute
+behalten — bereits abgeschnitten. Das beste Setup fällt out-of-sample durch.
+Feinschliff an den bestehenden sechs Setups ist damit keine
+erfolgversprechende Richtung mehr.
 
-2. **Walk-forward statt In-Sample-Auswahl.** Die verbleibenden zwei Setups auf
-   einem Trainingszeitraum auswählen und auf zurückgehaltenen Daten testen.
-   Würde man sie auf denselben Daten auswählen, auf denen sie gemessen wurden,
-   wäre das genau die Überanpassung, vor der §39 warnt.
+Was stattdessen sinnvoll wäre, nach Priorität:
 
-3. **Regimeabhängigkeit untersuchen.** Wenn die Strategie nur bei hoher
-   Volatilität funktioniert, ist die entscheidende Frage, ob sich dieses Regime
-   *vorab* erkennen lässt. Die Regime-Engine existiert bereits — bislang steuert
-   sie nur die Positionsgröße, nicht die Teilnahme.
+1. **Regimeabhängigkeit ausnutzen statt erleiden.** Der Vorteil steckte
+   nachweislich in 2020 — hohe Volatilität, ausgeprägte Trends. Die
+   entscheidende Frage ist, ob sich dieses Regime *vorab* erkennen lässt. Die
+   Regime-Engine existiert bereits, steuert aber nur die Positionsgröße und
+   nicht die Teilnahme. Ein System, das in ruhigen Märkten schlicht nicht
+   handelt, wäre eine echte Hypothese — und mit dem vorhandenen Apparat in
+   Tagen prüfbar.
 
-4. **Short-Setups grundsätzlich überdenken.** −0,31 R über 172 Trades ist kein
-   Feinschliff-Problem.
+2. **Neue Setup-Hypothesen statt Reparatur der alten.** Sechs Setups, von denen
+   vier verlieren und zwei out-of-sample durchfallen, sind kein
+   Optimierungsproblem. Wer hier weiter justiert, passt Kurven an.
+
+3. **Längere Historie.** 7,7 Jahre mit einem dominierenden Ausnahmejahr sind
+   dünn. Das Archiv reicht über Yahoo weiter zurück; 15 bis 20 Jahre würden
+   mehrere Regime abdecken und die 2020-Dominanz relativieren.
+
+4. **Kostenmodell gegen echte Broker-Konditionen.** 2,15 EUR Round-Trip ist eine
+   Annahme. Sie entscheidet bei 1.000 EUR über Handlungsfähigkeit und verdient
+   deshalb reale Zahlen statt Schätzungen.
 
 ---
 
