@@ -352,3 +352,24 @@ def test_rolling_drawdown_is_never_negative():
     history = list(zip(ts, [1000.0] * 10))
     assert _rolling_drawdown(history, 1500.0, 252) == 0.0
     assert _rolling_drawdown([], 1000.0, 252) == 0.0
+
+
+# ─── Regression: Dividende bei Short-Positionen ignoriert ────────────────────
+
+def test_dividend_credits_long_and_charges_short():
+    """
+    Regression: eine Dividende wurde nur Long-Positionen gutgeschrieben
+    (`if op.direction <= 0: continue`), Short-Positionen liefen komplett
+    kostenfrei durch eine Dividende. Real schuldet ein Leerverkäufer die
+    Dividende dem Verleiher der geliehenen Stücke — sie zu ignorieren macht
+    das Shorten eines Dividendenzahlers im Backtest günstiger, als es ist, ohne
+    jeden ökonomischen Grund.
+    """
+    from nemi.backtest.engine import _dividend_cash_delta
+
+    # Long: die Dividende fließt zu.
+    assert _dividend_cash_delta(1, 0.50, 100.0) == pytest.approx(50.0)
+    # Short: derselbe Betrag wird geschuldet, also negativ.
+    assert _dividend_cash_delta(-1, 0.50, 100.0) == pytest.approx(-50.0)
+    # Symmetrisch in der Größe, nur das Vorzeichen dreht sich um.
+    assert _dividend_cash_delta(1, 0.50, 100.0) == -_dividend_cash_delta(-1, 0.50, 100.0)
