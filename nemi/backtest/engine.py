@@ -398,16 +398,21 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                               "exit", reason))
             del open_positions[sym]
 
-        # ── 2. Dividenden gutschreiben ───────────────────────────────────────
+        # ── 2. Dividenden verbuchen ───────────────────────────────────────────
         # Ertrag fließt als Kasse zu, nicht als Preiskorrektur — deshalb liegt
-        # er hier und nicht in der Kursreihe (siehe store.py).
+        # er hier und nicht in der Kursreihe (siehe store.py). Das gilt in
+        # beide Richtungen: ein Long bekommt die Dividende gutgeschrieben, ein
+        # Short schuldet sie dem Verleiher der geliehenen Stücke. Sie zu
+        # ignorieren würde einen Short auf einen Dividendenzahler günstiger
+        # aussehen lassen, als er real ist — ohne jeden ökonomischen Grund.
         if prev_ts is not None:
             for sym, op in open_positions.items():
-                if op.direction <= 0:
-                    continue
                 per_share = store.dividends_between(sym, prev_ts, ts)
                 if per_share > 0:
-                    state = state.with_cash(per_share * op.shares, is_external_flow=False)
+                    state = state.with_cash(
+                        _dividend_cash_delta(op.direction, per_share, op.shares),
+                        is_external_flow=False,
+                    )
 
         # ── 3. Neue Positionen aus den Signalen des VORHERIGEN Bars ──────────
         if prev_ts is not None:
@@ -505,6 +510,20 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
         trades=_trades_frame(trades), equity=equity, benchmark_equity=benchmark,
         fills=fills, config=cfg, rejected=rejected,
     )
+
+
+def _dividend_cash_delta(direction: int, per_share: float, shares: float) -> float:
+    """
+    Kassenwirkung einer Dividende für eine offene Position.
+
+    Long (``direction=+1``): die Dividende fließt zu, das Depot wird um
+    ``per_share * shares`` reicher. Short (``direction=-1``): der Verkäufer
+    schuldet sie dem Verleiher der geliehenen Stücke, das Depot wird um
+    denselben Betrag ärmer. Beides ist derselbe Ausdruck, nur mit
+    ``direction`` als Vorzeichen — kein Sonderfall für die eine oder andere
+    Richtung.
+    """
+    return float(direction) * float(per_share) * float(shares)
 
 
 def _rolling_drawdown(
