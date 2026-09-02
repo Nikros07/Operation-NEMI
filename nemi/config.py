@@ -102,7 +102,10 @@ class StrategyProfile:
     # Minimum reward:risk ratio required to open
     min_rr_ratio: float
 
-    # ATR multiple for the initial stop
+    # ATR multiple for the initial stop, consumed by `risk.stops.initial_stop`.
+    # NOT currently wired into the backtester or the live decision path —
+    # both trade on the setup's own fixed stop (`SetupConfig.stop_atr`)
+    # instead, so this field has no effect yet regardless of profile.
     atr_stop_mult: float
     # ATR multiple for the trailing stop
     atr_trail_mult: float

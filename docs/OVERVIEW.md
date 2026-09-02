@@ -10,11 +10,11 @@
 [![Python](https://img.shields.io/badge/PYTHON-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](#stack)
 [![FastAPI](https://img.shields.io/badge/FASTAPI-ASYNC-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#stack)
 [![Docker](https://img.shields.io/badge/DEPLOY-RAILWAY-8b5cf6?style=for-the-badge&logo=railway&logoColor=white)](#deployment)
-[![Tests](https://img.shields.io/badge/TESTS-122-22c55e?style=for-the-badge)](#tests)
+[![Tests](https://img.shields.io/badge/TESTS-403-22c55e?style=for-the-badge)](#tests)
 
 [![Modus](https://img.shields.io/badge/MODUS-BEOBACHTUNG-f59e0b?style=for-the-badge)](#status)
 [![Kapital](https://img.shields.io/badge/KAPITAL-KEINS-ef4444?style=for-the-badge)](#status)
-[![Backtest](https://img.shields.io/badge/BACKTEST-AUSSTEHEND-ef4444?style=for-the-badge)](#status)
+[![Backtest](https://img.shields.io/badge/BACKTEST-KEIN%20EDGE-ef4444?style=for-the-badge)](#status)
 [![Universum](https://img.shields.io/badge/UNIVERSUM-161%20SYMBOLE-4d9fff?style=for-the-badge)](#universum)
 
 </div>
@@ -23,16 +23,19 @@
 
 ## Status — bitte zuerst lesen
 
-**NEMI handelt nicht.** Es gibt noch keinen Backtester, und keins der sechs
-Setups ist validiert. Was läuft, sammelt Marktdaten und zeigt an, welche
-Kandidaten der Scanner sähe. Kein Endpunkt eröffnet, schließt oder verwaltet
-eine Position.
+**NEMI handelt nicht.** Der Backtester existiert und ist gelaufen: über 7,7
+Jahre und 161 Symbole zeigt keines der sechs Setups einen belegten Vorteil,
+und das beste fällt im Walk-forward in allen vier Testfenstern durch (siehe
+[docs/RESULTS.md](RESULTS.md)). Was läuft, sammelt Marktdaten und zeigt an,
+welche Kandidaten der Scanner sähe. Kein Endpunkt eröffnet, schließt oder
+verwaltet eine Position.
 
 Die Score-Gewichte sind gleichverteilte Platzhalter, weil es bisher keinen Beleg
 gibt, welche Komponenten überhaupt Information tragen. Die Zahlen im Dashboard
 sind Beobachtung, kein Signal.
 
-Echtes Kapital erst, wenn Out-of-Sample-Tests positive Erwartung belegen.
+Echtes Kapital erst, wenn Out-of-Sample-Tests positive Erwartung belegen. Nach
+dem aktuellen Stand ist das nicht der Fall.
 
 ---
 
@@ -97,9 +100,9 @@ nirgends auf den Profilnamen verzweigt.
 | Setup-Bibliothek, 6 Setups, beide Richtungen | fertig |
 | Scanner, Composite Score, Ranking | fertig |
 | Web-Service + Dashboard + Scheduler | fertig |
-| **Expected Value, Decision Engine** | offen |
-| **Risiko, Sizing, Portfolio, Korrelation** | offen |
-| **Backtester, Walk-forward, Monte Carlo** | offen |
+| Expected Value, Entscheidungs-Engine (mehrschichtig, Zweitprüfung) | fertig |
+| Risiko, Sizing, Portfolio, Korrelation | fertig |
+| Backtester, Walk-forward, Monte Carlo | fertig — Ergebnis: kein Setup mit belegtem Vorteil |
 | **Paper Trading, Human-in-the-Loop** | offen |
 
 ---

@@ -9,6 +9,8 @@ die es in Wirklichkeit nicht gibt.
 """
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -352,3 +354,130 @@ def test_rolling_drawdown_is_never_negative():
     history = list(zip(ts, [1000.0] * 10))
     assert _rolling_drawdown(history, 1500.0, 252) == 0.0
     assert _rolling_drawdown([], 1000.0, 252) == 0.0
+
+
+# ─── Regression: Sizing einer neuen Position darf nicht auf dem noch ─────────
+# ─── unbekannten Schlusskurs einer ANDEREN, bereits offenen Position beruhen ──
+
+def test_entry_sizing_ignores_same_day_close_of_other_open_positions(tmp_path, monkeypatch):
+    """
+    Eine neue Position wird zum OPEN von `ts` gefüllt. Zu diesem Zeitpunkt ist
+    der Schlusskurs von `ts` fuer eine ANDERE, bereits gehaltene Position noch
+    nicht bekannt. Das Depot-Equity, das die Groesse (und die
+    Drawdown-Freigabe) dieser neuen Position bestimmt, darf sich deshalb nicht
+    aendern, je nachdem wie die andere Position an genau diesem Tag schliesst.
+
+    AAA wird am Open von Tag 1 eroeffnet und bleibt bis Tag 3 offen (Stop und
+    Ziel liegen ausserhalb von High/Low, sodass High/Low/Open unveraendert
+    bleiben). BBB wird am Open von Tag 2 eroeffnet. Der einzige Unterschied
+    zwischen den beiden Laeufen ist AAAs Schlusskurs an Tag 2 — der Kurs, der
+    beim Eroeffnen von BBB am selben Tag noch gar nicht feststeht.
+    """
+    import nemi.backtest.engine as be
+
+    days = pd.date_range("2020-01-01", periods=4, freq="1D", tz="UTC")
+    d0, d1, d2, d3 = days
+
+    def frame(open_, high, low, close):
+        return pd.DataFrame(
+            {"open": open_, "high": high, "low": low, "close": close,
+             "volume": [1e6] * 4},
+            index=days,
+        )
+
+    bbb_bars = frame(
+        [50.0, 50.0, 50.0, 50.0], [51.0, 51.0, 51.0, 51.0],
+        [49.0, 49.0, 49.0, 49.0], [50.0, 50.0, 50.0, 50.0],
+    )
+    aaa_signal = pd.DataFrame(
+        [{"direction": 1, "stop": 90.0, "target": 500.0, "score": 100.0,
+          "setup": "s", "regime": "TREND_UP", "vol_regime": "NORMAL_VOLATILITY"}],
+        index=[d0],
+    )
+    bbb_signal = pd.DataFrame(
+        [{"direction": 1, "stop": 45.0, "target": 200.0, "score": 100.0,
+          "setup": "s", "regime": "TREND_UP", "vol_regime": "NORMAL_VOLATILITY"}],
+        index=[d1],
+    )
+
+    def aaa_bars(day2_close: float) -> pd.DataFrame:
+        return frame(
+            [100.0, 100.0, 100.0, 100.0], [101.0, 101.0, 101.0, 101.0],
+            [99.0, 99.0, 99.0, 99.0], [100.0, 100.0, day2_close, day2_close],
+        )
+
+    def run_scenario(day2_close: float) -> "BacktestResult":
+        prepared = {
+            "AAA": (aaa_bars(day2_close), pd.DataFrame(), aaa_signal),
+            "BBB": (bbb_bars, pd.DataFrame(), bbb_signal),
+        }
+        monkeypatch.setattr(
+            be, "prepare_signals",
+            lambda store, symbol, cfg, _prepared=prepared: _prepared[symbol],
+        )
+        s = BarStore(tmp_path / f"scenario-{day2_close}.db")
+        return run(s, cfg(symbols=("AAA", "BBB")))
+
+    normal = run_scenario(100.0)
+    exploded = run_scenario(1_000_000.0)  # AAA's close on BBB's entry day only
+
+    def bbb_entry(result):
+        entries = [f for f in result.fills if f.kind == "entry" and f.symbol == "BBB"]
+        assert len(entries) == 1, "BBB sollte genau einmal eroeffnet werden"
+        return entries[0]
+
+    normal_entry = bbb_entry(normal)
+    exploded_entry = bbb_entry(exploded)
+    assert normal_entry.shares == pytest.approx(exploded_entry.shares)
+    assert normal_entry.price == pytest.approx(exploded_entry.price)
+
+
+# ─── Regression: Korrelationslimit (§25) muss im Backtest tatsächlich greifen ─
+
+def test_correlation_limit_blocks_a_highly_correlated_second_entry(tmp_path, monkeypatch):
+    """
+    §25 verlangt, dass Portfoliorisiko Einzeltrade-Begeisterung übersteuert:
+    fünfzehn korrelierte Positionen sind eine Wette, nicht fünfzehn (AUDIT
+    §4). `portfolio.engine.can_open`/`correlated_exposure` implementieren das
+    bereits, wurden vom Backtester aber nie aufgerufen — dieser Test beweist,
+    dass er es jetzt tut.
+
+    AAA und CCC haben identische Kursverläufe (Korrelation exakt 1.0). AAA ist
+    bereits long, wenn CCC ein Signal liefert. Mit einem enge Limit wird CCC
+    abgelehnt; mit einem großzügigen Limit geht exakt derselbe Trade durch.
+    """
+    import nemi.backtest.engine as be
+
+    n = 95
+    days = pd.date_range("2020-01-01", periods=n, freq="1D", tz="UTC")
+    shared = series_frame(100.0 * 1.002 ** np.arange(n))  # identisch für beide
+
+    store = BarStore(tmp_path / "corr.db")
+    store.upsert_bars("AAA", Timeframe.D1, shared, now=FUTURE)
+    store.upsert_bars("CCC", Timeframe.D1, shared, now=FUTURE)
+
+    def signal(ts):
+        return pd.DataFrame(
+            [{"direction": 1, "stop": 100.0, "target": 1_000_000.0, "score": 100.0,
+              "setup": "s", "regime": "TREND_UP", "vol_regime": "NORMAL_VOLATILITY"}],
+            index=[ts],
+        )
+
+    prepared = {
+        "AAA": (shared, pd.DataFrame(), signal(days[89])),
+        "CCC": (shared, pd.DataFrame(), signal(days[90])),
+    }
+    monkeypatch.setattr(
+        be, "prepare_signals",
+        lambda store, symbol, cfg, _prepared=prepared: _prepared[symbol],
+    )
+
+    def ccc_was_opened(profile) -> bool:
+        r = run(store, cfg(symbols=("AAA", "CCC"), profile=profile))
+        return any(f.symbol == "CCC" and f.kind == "entry" for f in r.fills)
+
+    strict = dataclasses.replace(BALANCED, max_correlated_exposure_pct=0.01)
+    lenient = dataclasses.replace(BALANCED, max_correlated_exposure_pct=1.0)
+
+    assert ccc_was_opened(strict) is False
+    assert ccc_was_opened(lenient) is True

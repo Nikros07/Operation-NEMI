@@ -7,6 +7,29 @@
 
 ---
 
+> **Nachtrag (2026-09-02):** Zwei Fehler im Backtester wurden nach diesem Lauf
+> gefunden und behoben — beide könnten die Zahlen unten leicht verschieben,
+> keiner ändert die Kernaussage:
+>
+> 1. Beim Eröffnen einer neuen Position floss der SCHLUSSKURS des laufenden
+>    Bars für bereits gehaltene, andere Positionen in die Equity- und damit in
+>    die Größen- und Drawdown-Sperren-Berechnung ein — obwohl die neue Position
+>    zum OPEN desselben Bars gefüllt wird und dieser Schlusskurs zu diesem
+>    Zeitpunkt noch nicht bekannt ist. Behoben: es zählt der Schlusskurs des
+>    VORTAGS.
+> 2. Das Korrelationslimit (§25, `portfolio.engine.can_open`/
+>    `correlated_exposure`) war vollständig implementiert und getestet, wurde
+>    vom Backtester aber nie aufgerufen — die Aussage in Abschnitt 5 unten
+>    ("Korrelationslimits greifen wie vorgesehen") war für diesen Lauf falsch.
+>    Es ist jetzt verdrahtet.
+>
+> Beide Fixes tendieren dazu, Positionsgrößen und Trade-Zulassung eher
+> restriktiver zu machen, nicht optimistischer. Ein erneuter Lauf mit dem
+> vollen 161-Symbol-Archiv steht noch aus; bis dahin sind die Zahlen unten mit
+> diesem Vorbehalt zu lesen, nicht als exakt reproduzierbar.
+
+---
+
 ## Kurzfassung
 
 **NEMI ist in der jetzigen Form nicht profitabel.** Die Erwartung ist negativ,

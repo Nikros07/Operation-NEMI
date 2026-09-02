@@ -54,7 +54,12 @@ from nemi.engine.regime import RegimeConfig, classify, regime_risk_multiplier
 from nemi.engine.scanner import DEFAULT_WEIGHTS, composite_score
 from nemi.engine.setups import SetupConfig, detect_all
 from nemi.engine.technical import IndicatorConfig, compute_features, warmup_bars
-from nemi.portfolio.engine import Position, PortfolioState
+from nemi.portfolio.engine import (
+    Position,
+    PortfolioState,
+    correlated_exposure,
+    correlation_matrix,
+)
 from nemi.risk.sizing import drawdown_multiplier_from_ladder, position_size
 
 
@@ -420,7 +425,11 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                 candidates = signals.loc[[prev_ts]]
                 row = candidates.sort_values("score", ascending=False).iloc[0]
 
-                marks = _current_marks(prepared, ts, open_positions)
+                # Marks as of the PREVIOUS close, not today's: this trade fills
+                # at today's open, so today's close of other open positions is
+                # not yet known. Marking to it would size (and drawdown-gate)
+                # the trade on information from the future of this decision.
+                marks = _current_marks(prepared, prev_ts, open_positions)
                 state_marked = state.mark_to_market(marks)
                 equity = state_marked.equity
                 if equity <= 0:
@@ -467,6 +476,24 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                 if direction > 0 and cash_after < equity * cfg.profile.min_cash_pct:
                     _note("min cash")
                     continue
+
+                # Korrelationslimit (§25): fünfzehn korrelierte Positionen sind
+                # eine Wette, nicht fünfzehn (AUDIT §4). `as_of=prev_ts` hält
+                # dieselbe No-Look-ahead-Sperre ein wie die Signalprüfung
+                # oben — die Korrelation darf nur auf Kursen beruhen, die vor
+                # dem Open dieses Bars bereits bekannt waren.
+                if state_marked.positions:
+                    corr = correlation_matrix(
+                        store, list(state_marked.positions.keys()) + [sym],
+                        cfg.timeframe, as_of=prev_ts,
+                    )
+                    existing_corr = correlated_exposure(
+                        state_marked, sym, corr, cfg.profile, direction
+                    )
+                    combined = existing_corr + notional / equity
+                    if combined > cfg.profile.max_correlated_exposure_pct:
+                        _note("correlation limit")
+                        continue
 
                 fee = commission(notional, cfg.portfolio_cfg)
                 pos = Position(
