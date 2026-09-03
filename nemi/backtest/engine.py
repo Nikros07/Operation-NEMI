@@ -54,7 +54,12 @@ from nemi.engine.regime import RegimeConfig, classify, regime_risk_multiplier
 from nemi.engine.scanner import DEFAULT_WEIGHTS, composite_score
 from nemi.engine.setups import SetupConfig, detect_all
 from nemi.engine.technical import IndicatorConfig, compute_features, warmup_bars
-from nemi.portfolio.engine import Position, PortfolioState
+from nemi.portfolio.engine import (
+    Position,
+    PortfolioState,
+    correlated_exposure,
+    correlation_matrix,
+)
 from nemi.risk.sizing import drawdown_multiplier_from_ladder, position_size
 
 
@@ -411,16 +416,30 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
 
         # ── 3. Neue Positionen aus den Signalen des VORHERIGEN Bars ──────────
         if prev_ts is not None:
+            candidates: list[tuple[str, pd.Series]] = []
             for sym, (bars, features, signals) in prepared.items():
                 if sym in open_positions or signals.empty:
                     continue
                 if prev_ts not in signals.index or ts not in bars.index:
                     continue
+                rows = signals.loc[[prev_ts]]
+                candidates.append((sym, rows.sort_values("score", ascending=False).iloc[0]))
 
-                candidates = signals.loc[[prev_ts]]
-                row = candidates.sort_values("score", ascending=False).iloc[0]
+            # Bestes Signal zuerst: bei knappen Slots soll der höchste Score
+            # gewinnen, nicht das zuerst im Universum gelistete Symbol.
+            candidates.sort(key=lambda item: float(item[1]["score"]), reverse=True)
 
-                marks = _current_marks(prepared, ts, open_positions)
+            corr: pd.DataFrame | None = None
+
+            for sym, row in candidates:
+                bars = prepared[sym][0]
+
+                # Marken zum VORHERIGEN Schluss: der letzte Kurs, der beim
+                # Einstieg zum heutigen OPEN bereits bekannt war. Der heutige
+                # Schluss steht zu diesem Zeitpunkt noch nicht fest — ihn zur
+                # Bemessung der Positionsgröße heranzuziehen wäre ein Blick
+                # nach vorn (§33), obwohl die Ausführung selbst zum OPEN bleibt.
+                marks = _current_marks(prepared, prev_ts, open_positions)
                 state_marked = state.mark_to_market(marks)
                 equity = state_marked.equity
                 if equity <= 0:
@@ -463,6 +482,18 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                     continue
 
                 notional = entry * sizing.shares
+
+                # Portfoliorisiko sticht Einzeltrade-Begeisterung (§25): ein
+                # Kandidat, der eine bereits gehaltene korrelierte Wette nur
+                # vergrößern würde, wird abgelehnt, unabhängig vom Score.
+                if corr is None:
+                    corr = correlation_matrix(store, symbols, cfg.timeframe, as_of=prev_ts)
+                existing_corr = correlated_exposure(state, sym, corr, cfg.profile, direction)
+                limit = float(cfg.profile.max_correlated_exposure_pct)
+                if existing_corr + notional / equity > limit:
+                    _note("correlated exposure")
+                    continue
+
                 cash_after = state.cash_eur - notional * (1 if direction > 0 else -1)
                 if direction > 0 and cash_after < equity * cfg.profile.min_cash_pct:
                     _note("min cash")
