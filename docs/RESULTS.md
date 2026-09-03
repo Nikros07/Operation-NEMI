@@ -7,6 +7,32 @@
 
 ---
 
+> **Nachtrag (2026-09-03):** Nach diesem Lauf wurden vier Fehler im
+> Backtester und in der Walk-forward-Auswertung behoben, die alle Zahlen in
+> diesem Bericht betreffen können und noch nicht neu gerechnet wurden:
+>
+> 1. Der Korrelationsdeckel (§25, `can_open`/`correlated_exposure`) war
+>    implementiert, wurde aber nie aus dem Backtester heraus aufgerufen —
+>    Positionslimits, Kassenschwelle und Drawdown-Leiter griffen, die
+>    Korrelationsprüfung lief leer. Abschnitt 5 dieses Berichts
+>    ("Korrelationslimits greifen wie vorgesehen") war für diesen Lauf falsch.
+> 2. Die Bemessung neuer Positionen markte bereits gehaltene Positionen zum
+>    SELBEN Bar, an dem die neue Position zum OPEN gefüllt wird — ein
+>    Schlusskurs, der zum Ausführungszeitpunkt noch nicht feststand.
+> 3. Bei knappen Slots wurden mehrere gleichzeitige Kandidaten in fester
+>    Universumsreihenfolge geprüft statt nach Score.
+> 4. Im Walk-forward (Abschnitt 6) wurde die Trainingserwartung über ALLE
+>    Setups gemittelt, während die Testerwartung nur die ausgewählten
+>    Setups sah — ein Vergleich, der den gemeldeten Abfall (+0,374 R)
+>    verdünnt statt die tatsächliche Überanpassung zu zeigen.
+>
+> Die Gesamtaussage ("keine belastbare Erwartung, kein Setup übersteht den
+> Walk-forward") ändert sich durch (2)–(4) wahrscheinlich nicht wesentlich,
+> aber (1) fehlte komplett und sollte vor jeder weiteren Kapitalentscheidung
+> mit korrigiertem Code neu gerechnet werden.
+
+---
+
 ## Kurzfassung
 
 **NEMI ist in der jetzigen Form nicht profitabel.** Die Erwartung ist negativ,

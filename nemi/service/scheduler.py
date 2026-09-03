@@ -89,10 +89,13 @@ async def run_ingest(timeframes: list[Timeframe], label: str) -> int:
     store = BarStore(SETTINGS.db_path)
     symbols = tuple(dict.fromkeys(SETTINGS.universe + (SETTINGS.benchmark,)))
     concurrency = int(os.getenv("NEMI_CONCURRENCY", "4"))
+    backfill = os.getenv("NEMI_BACKFILL_DAYS")
+    backfill_days = int(backfill) if backfill else None
 
     started = asyncio.get_running_loop().time()
     results = await ingest_universe(
-        store, symbols, timeframes, SETTINGS.data_quality, concurrency=concurrency
+        store, symbols, timeframes, SETTINGS.data_quality, concurrency=concurrency,
+        backfill_days=backfill_days,
     )
     elapsed = asyncio.get_running_loop().time() - started
 

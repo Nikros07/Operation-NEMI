@@ -183,16 +183,24 @@ def walk_forward(
         train = run(store, train_cfg)
         selected = select(train.trades) if train.trade_count else ()
 
-        train_exp = (float(train.trades["r_multiple"].astype(float).mean())
-                     if train.trade_count else None)
-
         if not selected:
+            train_exp = (float(train.trades["r_multiple"].astype(float).mean())
+                         if train.trade_count else None)
             results.append(FoldResult(
                 fold=fold, selected=(), train_expectancy=train_exp,
                 test_expectancy=None, train_trades=train.trade_count,
                 test_trades=0, test_return=None,
             ))
             continue
+
+        # Erwartung nur über die AUSGEWÄHLTEN Setups, sonst vergleicht der
+        # Abfall Training -> Test Äpfel mit Birnen: das Testfenster handelt
+        # ausschließlich `selected`, während `train.trades` ungefiltert jedes
+        # Setup enthält — die schwachen, aussortierten mischen sich in den
+        # Trainingswert und verdünnen die tatsächliche Überanpassung.
+        selected_train_trades = train.trades[train.trades["setup"].isin(selected)]
+        train_exp = (float(selected_train_trades["r_multiple"].astype(float).mean())
+                     if len(selected_train_trades) else None)
 
         test_cfg = replace(base_cfg, start=fold.test_start, end=fold.test_end,
                            enabled_setups=selected, benchmark_symbol=None)
@@ -205,7 +213,7 @@ def walk_forward(
 
         results.append(FoldResult(
             fold=fold, selected=selected, train_expectancy=train_exp,
-            test_expectancy=test_exp, train_trades=train.trade_count,
+            test_expectancy=test_exp, train_trades=len(selected_train_trades),
             test_trades=test.trade_count, test_return=test_ret,
             test_result=test if keep_results else None,
         ))

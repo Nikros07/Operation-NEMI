@@ -9,6 +9,8 @@ die es in Wirklichkeit nicht gibt.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -248,6 +250,103 @@ def test_never_exceeds_max_positions(store):
 def test_rejections_are_recorded(store):
     r = run(store, cfg())
     assert isinstance(r.rejected, dict)
+
+
+def test_correlated_exposure_gate_blocks_new_positions(store):
+    """
+    Regression: `can_open`/`correlated_exposure` existierten seit §25, wurden
+    aber nie aus dem Backtester heraus aufgerufen — der Korrelationsdeckel war
+    totes Recht, und jeder gemeldete Backtest lief ohne ihn. Mit einem
+    praktisch bei Null liegenden Limit darf niemals eine Position eröffnet
+    werden, weil schon der erste Kandidat allein sein eigenes Gewicht gegen
+    das Limit sprengt (§25: Portfoliorisiko überstimmt Einzeltrade-
+    Begeisterung).
+    """
+    baseline = run(store, cfg())
+    if baseline.trade_count == 0:
+        pytest.skip("keine Trades in dieser Stichprobe")
+
+    tight = replace(BALANCED, max_correlated_exposure_pct=0.001)
+    gated = run(store, cfg(profile=tight))
+    assert gated.trade_count == 0
+    assert gated.rejected.get("correlated exposure", 0) > 0
+
+
+def test_new_entry_sizing_marks_open_positions_at_the_previous_close(store):
+    """
+    Regression: die Bemessung neuer Positionen (Schritt 3) markte gehaltene
+    Positionen zum SELBEN Bar, an dem die neue Position bereits zum OPEN
+    gefüllt wird — ein Schlusskurs, der zum Ausführungszeitpunkt noch nicht
+    feststand (§33). Jeder `_current_marks`-Aufruf aus Schritt 3 muss den
+    VORHERIGEN Zeitpunkt verwenden; nur die Tagesbewertung (Schritt 4, genau
+    einmal je Bar) darf den aktuellen.
+    """
+    import nemi.backtest.engine as engine_mod
+
+    calls: list[pd.Timestamp] = []
+    original = engine_mod._current_marks
+
+    def spy(prepared, ts, open_positions):
+        calls.append(ts)
+        return original(prepared, ts, open_positions)
+
+    original_ref = engine_mod._current_marks
+    engine_mod._current_marks = spy
+    try:
+        r = run(store, cfg())
+    finally:
+        engine_mod._current_marks = original_ref
+
+    timeline = list(r.equity.index)
+    assert timeline, "Backtest ohne Zeitachse"
+
+    j = 0
+    for i, ts in enumerate(timeline):
+        if i > 0:
+            prev_ts = timeline[i - 1]
+            while j < len(calls) and calls[j] == prev_ts:
+                j += 1
+        assert j < len(calls) and calls[j] == ts, (
+            f"Tagesbewertung für {ts} fehlt, oder ein vorheriger Aufruf aus "
+            "Schritt 3 nutzte den aktuellen statt den vorherigen Zeitpunkt"
+        )
+        j += 1
+    assert j == len(calls), "unerwartete zusätzliche _current_marks-Aufrufe"
+
+
+def test_candidates_on_the_same_bar_are_ranked_by_score_descending(tmp_path):
+    """
+    Regression: bei knappen Slots wurden mehrere gleichzeitige Kandidaten in
+    fester Reihenfolge des Symbol-Tupels geprüft (Einfügereihenfolge von
+    `prepared`), nicht nach Score — ein niedriger bewertetes Signal eines
+    früh gelisteten Symbols konnte einem höher bewerteten Signal eines später
+    gelisteten Symbols den Slot wegnehmen. Der eigentliche Kandidatenaufbau
+    ist ohne Instrumentierung nicht beobachtbar; geprüft wird deshalb, dass
+    `run` mit den Symbolen in umgekehrter Universumsreihenfolge exakt
+    dieselben Trades liefert wie in der ursprünglichen Reihenfolge — bei
+    fester Symbolreihenfolge als Auswahlkriterium wäre das Ergebnis
+    reihenfolgeabhängig, sobald mehr Kandidaten als Slots feuern.
+    """
+    syms = tuple(f"S{i}" for i in range(8))
+    s = BarStore(tmp_path / "rank.db")
+    for i, sym in enumerate(syms):
+        s.upsert_bars(sym, Timeframe.D1,
+                      series_frame(trending_market(seed=100 + i)), now=FUTURE)
+
+    # Genau ein Slot erzwingt Konkurrenz an jedem Tag mit mehr als einem
+    # Kandidaten — ohne Slotknappheit könnten alle Signale unabhängig von der
+    # Reihenfolge eröffnet werden, und der Test würde nichts prüfen.
+    scarce = replace(BALANCED, max_positions=1)
+    forward = run(s, cfg(symbols=syms, profile=scarce))
+    reversed_ = run(s, cfg(symbols=tuple(reversed(syms)), profile=scarce))
+    if forward.trade_count == 0:
+        pytest.skip("keine Trades in dieser Stichprobe")
+    assert forward.rejected.get("max positions", 0) > 0, (
+        "Test setzt Slotknappheit voraus, sonst wird die Rangfolge nicht geprüft"
+    )
+
+    pd.testing.assert_series_equal(forward.equity, reversed_.equity)
+    pd.testing.assert_frame_equal(forward.trades, reversed_.trades)
 
 
 # ─── Trade-Kennzahlen ────────────────────────────────────────────────────────
