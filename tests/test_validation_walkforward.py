@@ -7,11 +7,13 @@ anschließend misst — und dann misst es nur noch die eigene Auswahl.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from nemi.backtest.engine import BacktestConfig
+from nemi.backtest.engine import BacktestConfig, run as run_backtest
 from nemi.backtest.validation import (
     Fold,
     FoldResult,
@@ -179,6 +181,46 @@ def test_test_window_only_trades_the_selected_setups(store):
     for r in res:
         if r.test_result is not None and r.test_result.trade_count:
             assert set(r.test_result.trades["setup"]) <= {"trend_breakout_long"}
+
+
+def test_train_expectancy_matches_only_the_selected_setups(store):
+    """
+    Regression: `train_expectancy` mittelte bislang über ALLE
+    Trainings-Trades (jedes Setup), während `test_expectancy` nur die
+    AUSGEWÄHLTEN Setups sieht — ein Vergleich, der die tatsächliche
+    Überanpassung verdünnt statt sie zu zeigen (siehe Moduldocstring: „Die
+    Differenz zwischen beiden ist die eigentlich interessante Zahl"). Beide
+    Werte müssen über dieselbe Teilmenge gebildet werden.
+    """
+    fold = Fold(0, START, pd.Timestamp("2022-01-01", tz="UTC"),
+               pd.Timestamp("2022-01-01", tz="UTC"), END)
+
+    def select_first_seen(trades: pd.DataFrame) -> tuple[str, ...]:
+        if trades.empty:
+            return ()
+        return (str(trades["setup"].iloc[0]),)
+
+    res = walk_forward(store, base_cfg(), folds=[fold], select=select_first_seen)
+    assert len(res) == 1
+    result = res[0]
+    if not result.selected:
+        pytest.skip("keine Auswahl in dieser Stichprobe")
+
+    train_cfg = replace(base_cfg(), start=fold.train_start, end=fold.train_end,
+                        enabled_setups=None, benchmark_symbol=None)
+    train = run_backtest(store, train_cfg)
+    expected = train.trades[train.trades["setup"].isin(result.selected)]
+
+    assert result.train_trades == len(expected)
+    if len(expected):
+        assert result.train_expectancy == pytest.approx(
+            float(expected["r_multiple"].astype(float).mean())
+        )
+    # Und ausdrücklich NICHT der ungefilterte Mittelwert über alle Setups —
+    # sonst wäre der Bug unbemerkt geblieben.
+    if 0 < len(expected) < train.trade_count:
+        unfiltered = float(train.trades["r_multiple"].astype(float).mean())
+        assert result.train_expectancy != pytest.approx(unfiltered)
 
 
 def test_held_up_is_none_when_evidence_is_thin():

@@ -63,7 +63,14 @@ class SetupConfig:
     # a widening range is a breakout forming, and fading one is how
     # mean-reversion systems die.
     max_atr_expansion: float = 1.5
-    # Stop distance in ATR, overridden by the strategy profile at sizing time.
+    # Stop distance in ATR that DEFINES the setup's own signal — this is the
+    # stop the backtester and decision engine actually trade on, and it does
+    # NOT vary by strategy profile. `StrategyProfile.atr_stop_mult` is a
+    # separate, currently unwired hypothesis for a profile-scaled stop (see
+    # `risk.stops.initial_stop`); nothing in the backtest or live decision
+    # path calls it today, so changing a profile's `atr_stop_mult` has no
+    # effect on trade risk. Treat that field as not yet implemented rather
+    # than as a per-profile override of this one.
     stop_atr: float = 1.75
     # Minimum reward:risk for a signal to be emitted at all.
     min_rr: float = 1.5

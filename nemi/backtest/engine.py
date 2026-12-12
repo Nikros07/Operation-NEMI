@@ -54,7 +54,12 @@ from nemi.engine.regime import RegimeConfig, classify, regime_risk_multiplier
 from nemi.engine.scanner import DEFAULT_WEIGHTS, composite_score
 from nemi.engine.setups import SetupConfig, detect_all
 from nemi.engine.technical import IndicatorConfig, compute_features, warmup_bars
-from nemi.portfolio.engine import Position, PortfolioState
+from nemi.portfolio.engine import (
+    Position,
+    PortfolioState,
+    correlated_exposure,
+    correlation_matrix,
+)
 from nemi.risk.sizing import drawdown_multiplier_from_ladder, position_size
 
 
@@ -398,29 +403,48 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                               "exit", reason))
             del open_positions[sym]
 
-        # ── 2. Dividenden gutschreiben ───────────────────────────────────────
+        # ── 2. Dividenden verbuchen ───────────────────────────────────────────
         # Ertrag fließt als Kasse zu, nicht als Preiskorrektur — deshalb liegt
-        # er hier und nicht in der Kursreihe (siehe store.py).
+        # er hier und nicht in der Kursreihe (siehe store.py). Das gilt in
+        # beide Richtungen: ein Long bekommt die Dividende gutgeschrieben, ein
+        # Short schuldet sie dem Verleiher der geliehenen Stücke. Sie zu
+        # ignorieren würde einen Short auf einen Dividendenzahler günstiger
+        # aussehen lassen, als er real ist — ohne jeden ökonomischen Grund.
         if prev_ts is not None:
             for sym, op in open_positions.items():
-                if op.direction <= 0:
-                    continue
                 per_share = store.dividends_between(sym, prev_ts, ts)
                 if per_share > 0:
-                    state = state.with_cash(per_share * op.shares, is_external_flow=False)
+                    state = state.with_cash(
+                        _dividend_cash_delta(op.direction, per_share, op.shares),
+                        is_external_flow=False,
+                    )
 
         # ── 3. Neue Positionen aus den Signalen des VORHERIGEN Bars ──────────
         if prev_ts is not None:
+            candidates: list[tuple[str, pd.Series]] = []
             for sym, (bars, features, signals) in prepared.items():
                 if sym in open_positions or signals.empty:
                     continue
                 if prev_ts not in signals.index or ts not in bars.index:
                     continue
+                rows = signals.loc[[prev_ts]]
+                candidates.append((sym, rows.sort_values("score", ascending=False).iloc[0]))
 
-                candidates = signals.loc[[prev_ts]]
-                row = candidates.sort_values("score", ascending=False).iloc[0]
+            # Bestes Signal zuerst: bei knappen Slots soll der höchste Score
+            # gewinnen, nicht das zuerst im Universum gelistete Symbol.
+            candidates.sort(key=lambda item: float(item[1]["score"]), reverse=True)
 
-                marks = _current_marks(prepared, ts, open_positions)
+            corr: pd.DataFrame | None = None
+
+            for sym, row in candidates:
+                bars = prepared[sym][0]
+
+                # Marken zum VORHERIGEN Schluss: der letzte Kurs, der beim
+                # Einstieg zum heutigen OPEN bereits bekannt war. Der heutige
+                # Schluss steht zu diesem Zeitpunkt noch nicht fest — ihn zur
+                # Bemessung der Positionsgröße heranzuziehen wäre ein Blick
+                # nach vorn (§33), obwohl die Ausführung selbst zum OPEN bleibt.
+                marks = _current_marks(prepared, prev_ts, open_positions)
                 state_marked = state.mark_to_market(marks)
                 equity = state_marked.equity
                 if equity <= 0:
@@ -463,6 +487,18 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
                     continue
 
                 notional = entry * sizing.shares
+
+                # Portfoliorisiko sticht Einzeltrade-Begeisterung (§25): ein
+                # Kandidat, der eine bereits gehaltene korrelierte Wette nur
+                # vergrößern würde, wird abgelehnt, unabhängig vom Score.
+                if corr is None:
+                    corr = correlation_matrix(store, symbols, cfg.timeframe, as_of=prev_ts)
+                existing_corr = correlated_exposure(state, sym, corr, cfg.profile, direction)
+                limit = float(cfg.profile.max_correlated_exposure_pct)
+                if existing_corr + notional / equity > limit:
+                    _note("correlated exposure")
+                    continue
+
                 cash_after = state.cash_eur - notional * (1 if direction > 0 else -1)
                 if direction > 0 and cash_after < equity * cfg.profile.min_cash_pct:
                     _note("min cash")
@@ -505,6 +541,20 @@ def run(store: BarStore, cfg: BacktestConfig) -> BacktestResult:
         trades=_trades_frame(trades), equity=equity, benchmark_equity=benchmark,
         fills=fills, config=cfg, rejected=rejected,
     )
+
+
+def _dividend_cash_delta(direction: int, per_share: float, shares: float) -> float:
+    """
+    Kassenwirkung einer Dividende für eine offene Position.
+
+    Long (``direction=+1``): die Dividende fließt zu, das Depot wird um
+    ``per_share * shares`` reicher. Short (``direction=-1``): der Verkäufer
+    schuldet sie dem Verleiher der geliehenen Stücke, das Depot wird um
+    denselben Betrag ärmer. Beides ist derselbe Ausdruck, nur mit
+    ``direction`` als Vorzeichen — kein Sonderfall für die eine oder andere
+    Richtung.
+    """
+    return float(direction) * float(per_share) * float(shares)
 
 
 def _rolling_drawdown(
